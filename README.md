@@ -31,6 +31,24 @@ Mã mở khóa chỉ kiểm tra trên client, không an toàn tuyệt đối. Kh
 - Đăng nhập ít nhất một lần, mở **Nhập / Xuất dữ liệu** và sao chép mã. Mã có kèm thông tin đăng nhập đã băm (không phải mật khẩu gốc), đừng gửi cho người lạ.
 - Ở web/máy chủ mới: dán mã, bấm **Nhập từ mã đã dán**, rồi đăng nhập bằng tên và mật khẩu cũ. Máy chủ mới sẽ tự tạo lại tài khoản nếu mật khẩu khớp.
 
+## Chọn nhạc
+- Bấm nút **♪ Nhạc** để mở bảng chọn nhạc, chia thành 4 nhóm:
+  1. **Nhạc chill**: Bài 1 (`music.mp3`), Bài 2 Rough Days - Rj Pasin (`music2.mp3`, lấy từ video), hoặc phát cả hai lần lượt.
+  2. **Nhạc cháy**: chưa có bài.
+  3. **Nhạc chỉ nên nghe một mình**: Bài 1 (`music3.mp3`, nhạc tải từ TikTok).
+  4. **Nhạc trung**: chưa có bài.
+- Muốn thêm bài vào nhóm: thêm file mp3 vào `public/`, rồi thêm một dòng trong `MUSIC` của `index.html` với `g` là số nhóm (1 đến 4).
+- Có thể **Tải nhạc của bạn** (mp3, ogg, wav, m4a, tối đa 40 MB, lưu trong trình duyệt).
+- Có thanh âm lượng kèm nút - và + (mỗi lần 10%), và nút bật/tắt. Lựa chọn được nhớ cho lần sau.
+
+## Cây to và va chạm
+- Cây nhỏ (cà rốt, dâu, cà chua, ớt, nho, bí, dưa, ngô, dứa...) đi xuyên qua được. Cây ăn quả (cam, chanh, xoài, táo, sầu riêng, dừa, mãng cầu) không đi xuyên qua được.
+- Cây ăn quả có 15% cơ hội mọc thành **cây to** ngay khi trồng (cần 3x3 ô trống xung quanh), hoặc thành cây to sau 5 lần thu hoạch. Cây to vẽ lớn hơn nhiều, chiếm 3 ô ngang (không đi xuyên qua), các ô xung quanh không trồng được, và cho 3 quả mỗi lần. Bấm A vào tán cây cũng thu hoạch, tưới được.
+
+## Bác Nông dân và nhiệm vụ
+- Ở khu online, ngay cạnh **Quầy hạt giống** có bác Nông dân. Nói chuyện với bác để nhận chuỗi 10 nhiệm vụ (mang cây trồng hoặc cá), thưởng xu và hạt giống. Làm xong, bác tiếp tục giao các đơn hàng mới với giá tốt hơn cửa hàng.
+- Xem nhiệm vụ hiện tại và số đồ đã có trong tab **Nhiệm vụ** của Sổ tay. Trên đầu bác hiện dấu ! (có việc) hoặc ? (đã đủ đồ để trả).
+
 ## Ngoại hình
 - Ở màn hình bắt đầu, sau khi chọn Nam hoặc Nữ, bạn chọn kiểu tóc (ngắn, dài, mũ lưỡi trai, tóc buộc), màu tóc, màu da, màu áo và màu quần/váy, hoặc bấm Ngẫu nhiên. Đổi lại bất cứ lúc nào bằng nút **Trang phục** khi đang chơi. Người chơi khác thấy ngoại hình của bạn.
 
@@ -73,3 +91,10 @@ Mã mở khóa chỉ kiểm tra trên client, không an toàn tuyệt đối. Kh
 ## Lưu ý với gói Free của Render
 - Server tự ngủ sau khoảng 15 phút không có ai truy cập, lần mở đầu tiên sau đó mất khoảng một phút.
 - Không có ổ đĩa lưu trữ, nên server không lưu dữ liệu người chơi. Tiến độ nằm trong localStorage của từng trình duyệt (xóa dữ liệu trình duyệt là mất).
+
+## Vòi phun tự động (mua ở Thương nhân)
+- **Vòi phun tự động**: 5.000 xu, tự tưới cả luống, cây lớn nhanh hơn 30%, tỉ lệ trái bự 8%.
+- **Vòi phun cao cấp**: 20.000 xu, lớn nhanh hơn 60%, tỉ lệ trái bự 11%.
+- **Vòi phun siêu cấp**: 500.000 xu, lớn nhanh hơn 100%, tỉ lệ trái bự 14%.
+- Các cấp không cộng dồn, mua cấp cao hơn là thay cấp cũ. Bình tưới sắt cũ vẫn giữ nguyên.
+- Trái bự: kg random từ 3 đến 10 kg, cộng vào kg của trái thường (chỉ áp dụng cho trái có kg).

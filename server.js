@@ -29,6 +29,7 @@ const server = http.createServer((req, res) => {
 
 /* ===== Hằng số phải khớp với client ===== */
 const W = 112, FARM = { x0: 6, y0: 15, w: 10, h: 6 }; // luống đất làng: x 6..15, y 15..20
+const TREE_S = new Set(["orange", "lemon", "mango", "apple", "durian", "coconut", "custard"]);
 const CROPS_S = {
   carrot: { n: "Cà rốt", t: 8, item: "carrot", qty: 1 }, straw: { n: "Dâu", t: 12, item: "straw", qty: 1 }, pump: { n: "Bí ngô", t: 18, item: "pump", qty: 1 },
   tomato: { n: "Cà chua", t: 10, regrow: 8, multi: true, item: "tomato", qty: 1 },
@@ -60,6 +61,11 @@ function weatherAt(ms){
   return WEATHER[(h >>> 0) % WEATHER.length];
 }
 const KG_ITEMS = new Set(["grape", "durian", "mango", "apple", "pine", "coconut", "custard", "melon", "tomato", "orange", "lemon"]);
+// Vòi phun tự động: cấp 1..3 tăng tốc lớn, tự tưới cả luống; tỉ lệ trái bự tăng theo cấp
+const SPR_MUL = [1, 1.3, 1.6, 2];
+const bigChance = lv => 0.05 + 0.03 * lv;
+const rollKg = (n, lv) => Math.random() < bigChance(lv) ? { kg: bigKgRoll(), bf: true } : { kg: randKg(n), bf: false };
+const bigKgRoll = () => Math.round((3 + Math.random() * 7) * 10) / 10; // trái bự: 3 đến 10 kg (giới hạn 10 kg)
 const randKg = n => { let t = 0; for (let i = 0; i < n; i++) t += 0.5 + Math.random() * 1.5; return Math.round(t * 10) / 10; };
 const DRY_LIMIT = 60; // cây chưa được tưới quá 60 giây (khi chưa chín) sẽ chết
 const PLOTN = 8;
@@ -127,7 +133,7 @@ function sanitizeSave(s){
   for (const k in (s.crops || {})) {
     const id = +k, c = s.crops[k], vx = id % W, vy = Math.floor(id / W);
     if (!Number.isInteger(id) || id < 0 || !inFarmSave(vx, vy) || !c || !CROPS_S[c.t]) continue;
-    crops[id] = { t: c.t, s: Math.max(0, Math.min(3, c.s | 0)), p: Math.max(0, Math.min(999, +c.p || 0)), w: !!c.w, h: Math.max(0, c.h | 0), big: !!c.big, kg: c.kg == null ? null : Math.max(0, +c.kg || 0), dry: Math.max(0, +c.dry || 0) };
+    crops[id] = { t: c.t, s: Math.max(0, Math.min(3, c.s | 0)), p: Math.max(0, Math.min(999, +c.p || 0)), w: !!c.w, h: Math.max(0, c.h | 0), big: !!c.big, kg: c.kg == null ? null : Math.max(0, +c.kg || 0), dry: Math.max(0, +c.dry || 0), bf: !!c.bf };
   }
   return Object.assign({}, s, { tilled, crops });
 }
@@ -265,14 +271,18 @@ wss.on("connection", ws => {
       if (m.a === "hoe") { sv.tilled[vid] = 1; }
       else if (m.a === "seed") {
         if (!sv.tilled[vid] || sv.crops[vid] || !CROPS_S[m.seed]) return;
+        const NB = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1];
+        if (NB.some(o => sv.crops[vid + o] && sv.crops[vid + o].big && TREE_S.has(sv.crops[vid + o].t))) return; // gần cây to thì không trồng được
         // chỉ cây thu hoạch nhiều lần cần chỗ: cây 1 lần trồng sát nhau được
-        if (CROPS_S[m.seed].multi && [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1].some(o => sv.crops[vid + o] && CROPS_S[sv.crops[vid + o].t] && CROPS_S[sv.crops[vid + o].t].multi)) return;
-        sv.crops[vid] = { t: m.seed, s: 0, p: 0, w: false };
+        if (CROPS_S[m.seed].multi && NB.some(o => sv.crops[vid + o] && CROPS_S[sv.crops[vid + o].t] && CROPS_S[sv.crops[vid + o].t].multi)) return;
+        const nc = { t: m.seed, s: 0, p: 0, w: false };
+        if (TREE_S.has(m.seed) && Math.random() < 0.15 && NB.every(o => !sv.crops[vid + o])) nc.big = true; // cây to ngay từ khi trồng
+        sv.crops[vid] = nc;
       }
       else if (m.a === "harvest") {
         const c = sv.crops[vid]; if (!c || c.s < 3) return;
         const d = CROPS_S[c.t], yq = (c.big && d.multi) ? 3 : d.qty;
-        send(ws, { t: "gitem", k: d.item, q: yq, n: d.n, kg: KG_ITEMS.has(d.item) ? (c.kg != null ? c.kg : randKg(yq)) : 0 });
+        send(ws, { t: "gitem", k: d.item, q: yq, n: d.n, kg: KG_ITEMS.has(d.item) ? (c.kg != null ? c.kg : randKg(yq)) : 0, bf: !!c.bf });
         if (d.multi) { c.s = 2; c.p = 0; c.w = false; c.h = (c.h | 0) + 1; if (c.h >= 5) c.big = true; c.kg = null; } else delete sv.crops[vid];
       }
       else return;
@@ -293,10 +303,12 @@ setInterval(() => { // cây lớn trên bản lưu của mọi tài khoản, the
   const wv = weatherAt(Date.now());
   for (const k in accounts) {
     const sv = accounts[k].save; if (!sv || !sv.crops) continue;
+    const lv = (sv.up && sv.up.spr) || 0, gm = lv ? SPR_MUL[lv] : (sv.up && sv.up.can2 ? 1.3 : 1);
     for (const id in sv.crops) {
       const c = sv.crops[id]; if (c.s >= 3) continue;
       if (wv.rain) c.w = true;
       if (wv.dry && Math.random() < 0.2) c.w = false;
+      if (lv) c.w = true; // vòi phun tự động tưới cả luống
       if (wv.storm && Math.random() < 0.001) { delete sv.crops[id]; dirty = true; continue; }
       if (c.w) c.dry = 0;
       else {
@@ -305,8 +317,8 @@ setInterval(() => { // cây lớn trên bản lưu của mọi tài khoản, the
       }
       if (c.w) {
         const d = CROPS_S[c.t], need = (c.h && d.multi) ? d.regrow : d.t;
-        c.p += (wv.grow === undefined ? 1 : wv.grow); dirty = true;
-        if (c.p >= need) { c.s++; c.p = 0; c.w = false; if (c.s === 3 && KG_ITEMS.has(CROPS_S[c.t].item)) c.kg = randKg((c.big && CROPS_S[c.t].multi) ? 3 : CROPS_S[c.t].qty); }
+        c.p += (wv.grow === undefined ? 1 : wv.grow) * gm; dirty = true;
+        if (c.p >= need) { c.s++; c.p = 0; c.w = false; if (c.s === 3 && KG_ITEMS.has(CROPS_S[c.t].item)) { const r = rollKg((c.big && CROPS_S[c.t].multi) ? 3 : CROPS_S[c.t].qty, lv); c.kg = r.kg; c.bf = r.bf; } }
       }
     }
   }
