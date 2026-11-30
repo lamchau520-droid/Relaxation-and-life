@@ -108,3 +108,4 @@ Mã mở khóa chỉ kiểm tra trên client, không an toàn tuyệt đối. Kh
 - Shop gear nằm ở ô đối diện quầy hạt giống (qua lối đi). Bấm A vào quầy để mở.
 - Shop gear bán: vòi phun tự động (3 cấp), Bình tưới sắt, Cuốc sắt, Cần câu tốt.
 - Thương nhân chỉ còn bán thú cưng và thức ăn cho thú.
+- Cây to cạnh ghế ven hồ được mở rộng thành cụm 5 ô, tán kéo sát bãi cát.
