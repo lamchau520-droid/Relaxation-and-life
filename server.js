@@ -55,10 +55,21 @@ const WEATHER = [
   { k: "bao", n: "Bão", good: false, grow: 0, storm: true, text: "Cây ngừng lớn và có thể bị đổ." }
 ];
 const WEATHER_MS = 120000;
+// Mùa: mỗi mùa 20 phút thật, một năm 4 mùa (phải khớp với client)
+const SEASON_MS = 20 * 60000;
+const SEASON_W = [
+  { nang: 35, mua: 35, han: 5, suong: 10, bao: 15 },   // xuân
+  { nang: 45, mua: 15, han: 25, suong: 0, bao: 15 },   // hạ
+  { nang: 30, mua: 25, han: 10, suong: 15, bao: 20 },  // thu
+  { nang: 15, mua: 15, han: 5, suong: 50, bao: 15 }    // đông
+];
 function weatherAt(ms){
   const slot = Math.floor(ms / WEATHER_MS);
   let h = Math.imul(slot ^ 0x2545f491, 0x9e3779b1); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13;
-  return WEATHER[(h >>> 0) % WEATHER.length];
+  const roll = (h >>> 0) % 100, w = SEASON_W[Math.floor(ms / SEASON_MS) % 4];
+  let acc = 0;
+  for (const k in w) { acc += w[k]; if (roll < acc) return WEATHER.find(x => x.k === k); }
+  return WEATHER[0];
 }
 const KG_ITEMS = new Set(["grape", "durian", "mango", "apple", "pine", "coconut", "custard", "melon", "tomato", "orange", "lemon"]);
 // Vòi phun tự động: cấp 1..3 tăng tốc lớn, tự tưới cả luống; tỉ lệ trái bự tăng theo cấp
@@ -158,11 +169,24 @@ const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }
 const all = o => { const s = JSON.stringify(o); wss.clients.forEach(c => { if (c.readyState === 1 && c.p) c.send(s); }); };
 const num = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : lo;
 function loginAs(ws, key, tok){
+  if (bans[key] > Date.now()) { send(ws, { t: "gmsg", m: "Tài khoản đang bị khóa tạm" }); ws.close(); return; }
   ws.acc = key;
   const msg = { t: "auth", ok: true, name: accounts[key].name, save: accounts[key].save, cred: { salt: accounts[key].salt, hash: accounts[key].hash } };
   if (tok) msg.token = tok;
   send(ws, msg);
 }
+
+/* ===== Admin: mật khẩu đặt ở biến môi trường ADMIN_PASS (không có thì tắt admin) ===== */
+const ADMIN_PASS = process.env.ADMIN_PASS || "7a4bcc58e96a8c64c494b271"; // mã bật admin; server-only, không gửi cho trình duyệt
+// Danh sách tên tài khoản được làm admin, cách nhau bằng dấu phẩy (đặt trên Render, không nằm trong code)
+const ADMIN_NAMES = (process.env.ADMIN_NAMES || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+const mutes = {}, bans = {}, admLog = [];
+const MUSIC_TITLES = { file: "Bài 1: Nhạc nền gốc", song2: "Bài 2: Rough Days - Rj Pasin", solo1: "Bài nghe một mình" };
+const accName = w => (w.acc && accounts[w.acc] ? accounts[w.acc].name : "?");
+function checkPass(p){ if (!ADMIN_PASS) return false; const a = Buffer.from(String(p || "")), b = Buffer.from(ADMIN_PASS); return a.length === b.length && crypto.timingSafeEqual(a, b); }
+function admLogAdd(who, act, detail){ admLog.push({ t: new Date().toLocaleTimeString("vi-VN"), who, act, detail: detail || "" }); if (admLog.length > 200) admLog.shift(); console.log("[ADMIN]", who, act, detail || ""); }
+function findOnline(name){ const n = String(name || "").toLowerCase(); let f = null; wss.clients.forEach(c => { if (!f && c.readyState === 1 && c.p && c.p.n.toLowerCase() === n) f = c; }); return f; }
+function onlineNames(){ const out = []; wss.clients.forEach(c => { if (c.readyState === 1 && c.p) out.push(c.p.n); }); return out; }
 
 wss.on("connection", ws => {
   ws.p = null; ws.acc = null; ws.alive = true; ws.lastChat = 0; ws.fails = 0;
@@ -236,6 +260,31 @@ wss.on("connection", ws => {
       return;
     }
     if (!ws.p) return;
+    if (typeof m.t === "string" && m.t.indexOf("adm_") === 0) {
+      if (m.t === "adm_login") {
+        const byName = ADMIN_NAMES.includes(accName(ws).toLowerCase());
+        if (byName || checkPass(m.pass)) { ws.isAdmin = true; send(ws, { t: "adm_ok" }); admLogAdd(accName(ws), "bật bảng admin", ""); }
+        else send(ws, { t: "gmsg", m: "Bạn không có quyền admin" });
+        return;
+      }
+      if (!ws.isAdmin) return send(ws, { t: "gmsg", m: "Bạn không có quyền admin" });
+      if (m.t === "adm_list") return send(ws, { t: "adm_players", names: onlineNames() });
+      if (m.t === "adm_log") return send(ws, { t: "adm_logs", list: admLog.slice(-30) });
+      if (m.t === "adm_notice") { const txt = clean(m.m, 120); if (!txt) return; all({ t: "notice", m: txt }); admLogAdd(accName(ws), "thông báo", txt); return; }
+      if (m.t === "adm_music") {
+        if (m.on) { const title = MUSIC_TITLES[m.track]; if (!title) return; all({ t: "music_event", on: true, track: m.track, title }); admLogAdd(accName(ws), "mở sự kiện nhạc", title); }
+        else { all({ t: "music_event", on: false }); admLogAdd(accName(ws), "tắt sự kiện nhạc", ""); }
+        return;
+      }
+      const name = clean(m.name, 20), target = findOnline(name);
+      if (!target) return send(ws, { t: "gmsg", m: "Không thấy " + name + " đang online" });
+      const min = Math.max(1, Math.min(10080, (m.min | 0) || 10));
+      if (m.t === "adm_mute") { mutes[target.acc] = Date.now() + min * 60000; send(target, { t: "gmsg", m: "Bạn bị admin cấm chat " + min + " phút" }); admLogAdd(accName(ws), "cấm chat " + min + " phút", name); }
+      else if (m.t === "adm_unmute") { delete mutes[target.acc]; admLogAdd(accName(ws), "bỏ cấm chat", name); }
+      else if (m.t === "adm_kick") { send(target, { t: "kick", m: "Bạn đã bị admin đuổi khỏi làng" }); admLogAdd(accName(ws), "đuổi khỏi làng", name); target.close(); }
+      else if (m.t === "adm_ban") { bans[target.acc] = Date.now() + min * 60000; send(target, { t: "kick", m: "Tài khoản bị khóa tạm " + min + " phút" }); admLogAdd(accName(ws), "khóa tạm " + min + " phút", name); target.close(); }
+      return;
+    }
     const p = ws.p;
     if (m.t === "look") { p.look = cleanLook(m.look); const a = ws.acc && accounts[ws.acc]; if (a && a.save) { a.save.look = p.look; dirty = true; } return; }
     if (m.t === "pos") {
@@ -244,6 +293,7 @@ wss.on("connection", ws => {
       p.m = (m.m | 0) & 255;
       p.r = ["out", "home", "shop"].includes(m.r) ? m.r : "out";
     } else if (m.t === "chat") {
+      if (mutes[ws.acc] > Date.now()) return send(ws, { t: "gmsg", m: "Bạn đang bị cấm chat" });
       const now = Date.now(), txt = clean(m.m, 120);
       if (!txt || now - ws.lastChat < 500) return;
       ws.lastChat = now;

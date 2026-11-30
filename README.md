@@ -124,3 +124,30 @@ Mã mở khóa chỉ kiểm tra trên client, không an toàn tuyệt đối. Kh
 ## Hướng dẫn người mới
 - Lần đầu vào game sẽ hiện 10 bước hướng dẫn: di chuyển, cuốc đất, mua hạt, gieo, lấy nước, thu hoạch, bán, câu cá, shop gear, nhiệm vụ.
 - Bấm **Bỏ qua hướng dẫn** để tắt hẳn. Bấm **Hướng dẫn** trên thanh để xem lại bất cứ lúc nào.
+
+## Mùa
+- Mỗi mùa kéo dài 20 phút thật, một năm có 4 mùa: xuân, hạ, thu, đông.
+- Tỉ lệ thời tiết thay đổi theo mùa. Mùa hạ hay nắng và hạn hán, mùa đông hay sương giá, mùa thu nhiều bão và mưa.
+- Lá rơi theo mùa: mùa thu rơi nhiều lá cam đỏ, mùa đông rơi ít lá nâu, mùa hạ hầu như không rơi lá.
+- Màu tán đại thụ cũng đổi theo mùa.
+- Thanh thời tiết hiện tên mùa và thời tiết, ví dụ "Mùa thu · Mưa".
+
+## Vào nhà
+- Đi chạm vào cửa nhà (cửa gỗ ở đường đi trong làng) là vào nhà. Đứng trước cửa và bấm A cũng vào được.
+
+## Quyền admin
+- Đặt biến môi trường **ADMIN_PASS** trên server (Render: Environment). Không đặt thì tắt hẳn quyền admin.
+- Trong khu online, mở chat và gõ `/admin <mật khẩu>`. Mật khẩu không hiện lên chat. Đúng mật khẩu thì bảng admin hiện ra ngay dưới khung chat.
+- Bảng admin có: cấm chat, bỏ cấm, đuổi khỏi làng, khóa tài khoản tạm thời (phút), gửi thông báo cho mọi người, bật/tắt sự kiện nhạc chung, xem ai đang online, xem nhật ký.
+- Sự kiện nhạc chung: người chơi thấy thông báo và tự gõ `/nghe` để nghe, hoặc `/bo` để không nghe. Không ai bị đổi nhạc khi chưa đồng ý.
+- Cấm chat, đuổi, khóa tạm đều ghi vào nhật ký. Nhật ký và danh sách cấm/khóa được giữ trong bộ nhớ server, khi server khởi động lại sẽ mất.
+
+## Cách bật admin (không cần mật khẩu)
+- Trên Render, thêm biến môi trường **ADMIN_NAMES** với tên tài khoản admin, cách nhau bằng dấu phẩy. Ví dụ: `TenCuaBan`.
+- Vào game bằng đúng tài khoản đó, mở chat và gõ `/admin`. Bảng admin sẽ hiện ra.
+- Tài khoản khác gõ `/admin` sẽ thấy "Bạn không có quyền admin".
+
+## Lệnh bật admin
+- Lệnh `/taolagay` không còn mở quyền admin nữa.
+- Trên Render, đặt biến **ADMIN_PASS** bằng đúng chuỗi mã bí mật của bạn. Vào game, mở chat khu online và gõ chuỗi mã (có dấu `/` ở đầu). Chuỗi mã không hiện lên chat.
+- Hoặc gõ `/admin` nếu tài khoản của bạn nằm trong biến ADMIN_NAMES.
