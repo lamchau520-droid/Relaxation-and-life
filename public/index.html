@@ -80,6 +80,9 @@ input{font:inherit;color:var(--text);background:var(--shadow);border:0;padding:8
 #menu{flex-direction:column;align-items:center;justify-content:flex-start;gap:14px;overflow-y:auto}
 #menu>.card{margin-top:auto;flex:none}
 #menu>#acct{width:min(100%,400px);box-sizing:border-box;background:var(--panel);padding:16px;box-shadow:0 0 0 4px var(--line),0 8px 0 4px var(--shadow);margin:0 0 auto!important;flex:none}
+.mrow{display:block;width:100%;text-align:left;margin:4px 0;padding:6px 10px;background:var(--shadow);box-shadow:inset 0 0 0 3px var(--line);color:var(--text)}
+.mrow.on{box-shadow:inset 0 0 0 3px var(--gold)}
+.mrow .mn{font-size:22px}.mrow .md{font-size:15px;opacity:.75}
 .lk{margin:4px 0}.lk h4{margin:4px 0 2px;font-weight:400;font-size:18px;color:var(--leaf)}
 .sw{display:flex;flex-wrap:wrap;gap:6px}
 .sw button{width:30px;height:30px;padding:0;box-shadow:0 0 0 2px var(--line)}
@@ -194,7 +197,7 @@ input[type=range]{padding:0;box-shadow:none;background:transparent;accent-color:
   <section id="dex" class="screen" hidden>
     <div class="card">
       <div class="shead"><h2>Sổ tay</h2><button id="dexX">Đóng</button></div>
-      <div style="display:flex;gap:8px"><button class="go alt" id="dexTabC" style="flex:1;font-size:22px">Cây trồng</button><button class="go alt" id="dexTabF" style="flex:1;font-size:22px">Các loài cá</button></div>
+      <div style="display:flex;gap:8px"><button class="go alt" id="dexTabC" style="flex:1;font-size:17px;padding:6px 2px">Cây trồng</button><button class="go alt" id="dexTabF" style="flex:1;font-size:17px;padding:6px 2px">Các loài cá</button><button class="go alt" id="dexTabQ" style="flex:1;font-size:17px;padding:6px 2px">Nhiệm vụ</button></div>
       <div id="dexList" style="max-height:60vh;overflow-y:auto"></div>
     </div>
   </section>
@@ -203,6 +206,19 @@ input[type=range]{padding:0;box-shadow:none;background:transparent;accent-color:
       <div class="shead"><h2>Trang phục</h2><button id="lookX">Đóng</button></div>
       <div style="display:flex;justify-content:center"><canvas id="lookPv" width="20" height="24" style="width:100px;height:120px;image-rendering:pixelated"></canvas></div>
       <div id="lookBox2"></div>
+    </div>
+  </section>
+  <section id="musP" class="screen" hidden>
+    <div class="card">
+      <div class="shead"><h2>Nhạc nền</h2><button id="musX">Đóng</button></div>
+      <div id="musList"></div>
+      <div class="row" style="margin-top:8px"><span>Âm lượng <b id="musVolN"></b></span></div>
+      <div class="row"><button id="musMinus" type="button" style="font-size:24px;padding:2px 14px">-</button><input id="musVol" type="range" min="0" max="100" style="flex:1"><button id="musPlus" type="button" style="font-size:24px;padding:2px 14px">+</button></div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="go alt" id="musToggle" style="flex:1;font-size:20px;padding:6px">Tắt nhạc</button>
+        <button class="go alt" id="musUp" style="flex:1;font-size:20px;padding:6px">Tải nhạc của bạn</button><input id="musFile" type="file" accept="audio/*,.mp3,.ogg,.wav,.m4a" hidden>
+        <button class="go alt" id="musDel" style="font-size:20px;padding:6px" hidden>Xóa nhạc đã tải</button>
+      </div>
     </div>
   </section>
   <section id="cook" class="screen" hidden>
@@ -658,9 +674,30 @@ const solidAt = (x, y) => inHome
 function blocked(x, y){
   if (!inHome) for (const n of VIL) if (n.on && x + 4 > n.x - 6 && x - 4 < n.x + 6 && y > n.y - 5 && y - 4 < n.y) return true;
   if (inHome && x + 4 > NPC.x - 6 && x - 4 < NPC.x + 6 && y > NPC.y - 5 && y - 4 < NPC.y) return true;
-  return solidAt(x - 4, y) || solidAt(x + 4, y) || solidAt(x - 4, y - 4) || solidAt(x + 4, y - 4);
+  return solidAt(x - 4, y) || solidAt(x + 4, y) || solidAt(x - 4, y - 4) || solidAt(x + 4, y - 4)
+    || treeSolidAt(x - 4, y) || treeSolidAt(x + 4, y) || treeSolidAt(x - 4, y - 4) || treeSolidAt(x + 4, y - 4);
 }
 
+
+/* ===== Cây to và va chạm: cây nhỏ đi xuyên qua được, cây ăn quả thì không; cây to chiếm 3 ô ngang và 3x3 ô xung quanh không trồng được ===== */
+const isTreeCrop = c => !!(c && TREE_CROPS.includes(c.t));
+const isBigTree = c => isTreeCrop(c) && !!c.big;
+const GIANT_CHANCE = 0.15;
+function cropAtTile(tx, ty){
+  if (tx < 38) return S.crops[ty * W + tx] || null;
+  const p = plotAt(tx, ty), pl = p >= 0 ? G.plots[p] : null, t = pl && pl.tiles[String(ty * W + tx)];
+  return (t && t.c) || null;
+}
+function treeSolidAt(px, py){
+  if (inHome) return false;
+  const tx = Math.floor(px / T), ty = Math.floor(py / T), c = cropAtTile(tx, ty);
+  if (isTreeCrop(c) && c.s >= 1) return true;
+  const l = cropAtTile(tx - 1, ty), r = cropAtTile(tx + 1, ty);
+  return (isBigTree(l) && l.s >= 1) || (isBigTree(r) && r.s >= 1);
+}
+const bigNearTile = (tx, ty) => NEAR8.some(([dx, dy]) => isBigTree(cropAtTile(tx + dx, ty + dy)));
+const area3Free = (tx, ty) => NEAR8.every(([dx, dy]) => !cropAtTile(tx + dx, ty + dy));
+function bigCanopyOwner(tx, ty){ for (const dx of [-1, 1]) { const c = cropAtTile(tx + dx, ty); if (isBigTree(c)) return [tx + dx, ty, c]; } return null; }
 let gateCool = 0;
 const RUN = { on: false }; // nút Chạy: bấm để bật/tắt, hoặc giữ phím Shift
 function movePlayer(ix, iy, dt){
@@ -669,8 +706,9 @@ function movePlayer(ix, iy, dt){
   if (F.st !== "idle" && F.st !== "mini") { F.st = "idle"; toast("Bạn đã thu cần câu"); }
   const len = Math.hypot(ix, iy), sp = 58 * dt * (RUN.on || keys.shift ? 1.8 : 1);
   const dx = ix / len * sp, dy = iy / len * sp;
-  if (!blocked(S.px + dx, S.py)) S.px += dx;
-  if (!blocked(S.px, S.py + dy)) S.py += dy;
+  const stuck = blocked(S.px, S.py); // lỡ đứng trong chỗ vừa mọc cây thì vẫn bước ra được
+  if (stuck || !blocked(S.px + dx, S.py)) S.px += dx;
+  if (stuck || !blocked(S.px, S.py + dy)) S.py += dy;
   S.face = Math.abs(ix) > Math.abs(iy) ? (ix < 0 ? "left" : "right") : (iy < 0 ? "up" : "down");
   // Đi bộ chạm cổng (đúng hàng) thì tự chuyển khu, không cần bấm A
   if (!inHome && playing && Math.abs(S.py - (12 * T + 8)) < 9 && Math.abs(S.px - (38 * T + 8)) < 16 && Date.now() - gateCool > 1500) {
@@ -695,6 +733,11 @@ function weatherAt(ms){
   let h = Math.imul(slot ^ 0x2545f491, 0x9e3779b1); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13;
   return WEATHER[(h >>> 0) % WEATHER.length];
 }
+const SPR_MUL = [1, 1.3, 1.6, 2]; // vòi phun tự động cấp 0..3 (phải khớp với server)
+const growBoost = () => S.up.spr ? SPR_MUL[S.up.spr] : (S.up.can2 ? 1.3 : 1);
+const bigChance = lv => 0.05 + 0.03 * lv;
+const bigKgRoll = () => Math.round((3 + Math.random() * 7) * 10) / 10;
+const rollKg = (n, lv) => Math.random() < bigChance(lv) ? { kg: bigKgRoll(), bf: true } : { kg: randomKg(n), bf: false };
 function growCrops(dt){
   const wv = weatherAt(Date.now());
   for (const k in S.crops) {
@@ -702,6 +745,7 @@ function growCrops(dt){
     if (c.s >= 3) continue;
     if (wv.rain) c.w = true;
     if (wv.dry && Math.random() < 0.2 * dt) c.w = false;
+    if (S.up.spr) c.w = true; // vòi phun tự động tưới cả luống
     if (wv.storm && Math.random() < 0.001 * dt) { delete S.crops[k]; continue; }
     if (c.w) c.dry = 0;
     else {
@@ -710,8 +754,8 @@ function growCrops(dt){
     }
     if (c.w) {
       const need = (c.h && d.multi) ? d.regrow : d.t;
-      c.p += dt * (S.up.can2 ? 1.3 : 1) * (wv.grow === undefined ? 1 : wv.grow);
-      if (c.p >= need) { c.s++; c.p = 0; c.w = false; if (c.s === 3 && ITEMS[d.item] && ITEMS[d.item].kg) c.kg = randomKg((c.big && d.multi) ? 3 : d.qty); }
+      c.p += dt * growBoost() * (wv.grow === undefined ? 1 : wv.grow);
+      if (c.p >= need) { c.s++; c.p = 0; c.w = false; if (c.s === 3 && ITEMS[d.item] && ITEMS[d.item].kg) { const r = rollKg((c.big && d.multi) ? 3 : d.qty, S.up.spr || 0); c.kg = r.kg; c.bf = r.bf; } }
     }
   }
 }
@@ -847,11 +891,12 @@ function act(){
   if (type === 13) { openShop(); return; }
   if (type === 14) { openCook(); return; }
   if (tx >= 38) { gardenAct(tx, ty); return; }
-  const crop = S.crops[id];
+  let crop = S.crops[id], cropId = id;
+  if (!crop) { const o = bigCanopyOwner(tx, ty); if (o) { crop = o[2]; cropId = o[1] * W + o[0]; } } // chạm tán cây to cũng tính là cây
   if (crop && crop.s === 3) {
     const d = CROPS[crop.t], yq = (crop.big && d.multi) ? 3 : d.qty;
     addFruit(d.item, yq, ITEMS[d.item] && ITEMS[d.item].kg ? (crop.kg != null ? crop.kg : randomKg(yq)) : 0);
-    if (d.multi) { crop.s = 2; crop.p = 0; crop.w = false; crop.h = (crop.h | 0) + 1; if (crop.h >= 5) crop.big = true; crop.kg = null; } else delete S.crops[id];
+    if (d.multi) { crop.s = 2; crop.p = 0; crop.w = false; crop.h = (crop.h | 0) + 1; if (crop.h >= 5) { if (!crop.big && isTreeCrop(crop)) toast(d.n + " đã thành cây to!"); crop.big = true; } crop.kg = null; } else delete S.crops[cropId];
     toast("Thu hoạch " + d.n + "!"); floatText("+" + d.n, tx * T + 8, ty * T, "#ffe08a"); refreshHud(); return;
   }
   if (tool === "hoe") {
@@ -871,9 +916,10 @@ function act(){
     const d = CROPS[S.seed];
     if (!S.tilled[id]) toast("Hãy cuốc đất trước");
     else if (crop) toast("Ô đất này đã có cây");
+    else if (bigNearTile(tx, ty)) toast("Gần cây to, không còn chỗ để trồng");
     else if (nearCropVillage(tx, ty)) toast("Trồng cách xa một chút để cây có chỗ lớn");
     else if (S.inv[d.seed] <= 0) toast("Hết hạt " + d.n + ". Mua ở cửa hàng!");
-    else { S.inv[d.seed]--; S.crops[id] = { t: S.seed, s: 0, p: 0, w: false }; floatText("Gieo", tx * T + 8, ty * T, "#b8f08a"); refreshHud(); }
+    else { S.inv[d.seed]--; const nc = { t: S.seed, s: 0, p: 0, w: false }; if (TREE_CROPS.includes(S.seed) && Math.random() < GIANT_CHANCE && area3Free(tx, ty)) { nc.big = true; toast("Hạt này sẽ mọc thành cây to!"); } S.crops[id] = nc; floatText("Gieo", tx * T + 8, ty * T, "#b8f08a"); refreshHud(); }
   } else if (tool === "rod") {
     if (type === 1) { F.st = "wait"; F.t = 2 + Math.random() * 3; F.tx = tx; F.ty = ty; toast("Đã thả câu. Chờ cá cắn..."); }
     else toast("Đứng gần mặt nước rồi hướng về phía hồ");
@@ -919,14 +965,86 @@ function buyFarmRow(){
 }
 farmRowsApply(); // áp dụng luống đã mở khi tải game
 
-/* ===== Nhạc nền ===== */
-const BGM = $("bgm"); BGM.volume = 0.35;
-let musicOn = localStorage.getItem("vc_music") !== "off";
+/* ===== Nhạc nền: 4 nhóm (chill, cháy, nghe một mình, trung), chỉnh âm lượng, hoặc tải nhạc của bạn ===== */
+const BGM = $("bgm");
+// g = số nhóm. Muốn thêm bài: thêm một dòng với src (file mp3 trong thư mục public) và g tương ứng.
+const MUSIC = [
+  { id: "file", g: 1, n: "Bài 1: Nhạc nền gốc", d: "Bài nhạc đi kèm game", src: "music.mp3" },
+  { id: "song2", g: 1, n: "Bài 2: Rough Days - Rj Pasin", d: "Lấy từ video bạn gửi", src: "music2.mp3" },
+  { id: "solo1", g: 3, n: "Bài 1: Nhạc nghe một mình", d: "Nhạc tải từ TikTok", src: "music3.mp3" },
+  { id: "both", g: 1, n: "Phát cả 2 bài lần lượt", d: "Hết bài này tự sang bài kia", list: ["music.mp3", "music2.mp3"] }
+];
+const GROUPS = [
+  { g: 1, t: "1. Nhạc chill" },
+  { g: 2, t: "2. Nhạc cháy" },
+  { g: 3, t: "3. Nhạc chỉ nên nghe một mình" },
+  { g: 4, t: "4. Nhạc trung" }
+];
+const MUS = { on: localStorage.getItem("vc_music") !== "off", id: localStorage.getItem("vc_music_track") || "file", idx: 0, vol: +(localStorage.getItem("vc_music_vol") || 35) / 100, user: null, cur: null };
+if (!MUSIC.some(m => m.id === MUS.id) && MUS.id !== "user") MUS.id = "file";
 function applyMusic(){
-  $("musBtn").textContent = musicOn ? "♪ Nhạc: bật" : "♪ Nhạc: tắt";
-  if (musicOn && playing) BGM.play().catch(() => {}); else BGM.pause();
+  $("musBtn").textContent = MUS.on ? "♪ Nhạc" : "♪ Nhạc: tắt";
+  BGM.volume = MUS.vol;
+  if (!MUS.on || !playing) { BGM.pause(); MUS.cur = null; return; }
+  const id = MUS.id;
+  if (id === MUS.cur && !BGM.paused) return;
+  MUS.cur = id;
+  if (id === "user" && MUS.user) { BGM.loop = true; if (BGM.dataset.src !== "user") { BGM.src = MUS.user.url; BGM.dataset.src = "user"; } BGM.play().catch(() => {}); return; }
+  const m = MUSIC.find(x => x.id === id) || MUSIC[0];
+  const src = m.list ? m.list[MUS.idx % m.list.length] : m.src;
+  BGM.loop = !m.list;
+  if (BGM.dataset.src !== src) { BGM.src = src; BGM.dataset.src = src; }
+  BGM.play().catch(() => {});
 }
-$("musBtn").onclick = () => { musicOn = !musicOn; localStorage.setItem("vc_music", musicOn ? "on" : "off"); applyMusic(); };
+BGM.addEventListener("ended", () => { if (MUS.cur === "both") { MUS.idx++; BGM.dataset.src = ""; MUS.cur = null; applyMusic(); renderMus(); } });
+function saveMusic(){ try { localStorage.setItem("vc_music", MUS.on ? "on" : "off"); localStorage.setItem("vc_music_track", MUS.id); localStorage.setItem("vc_music_vol", Math.round(MUS.vol * 100)); } catch (e) {} }
+/* Nhạc của người chơi: lưu trong IndexedDB của trình duyệt */
+const idb = {
+  open(){ return new Promise((res, rej) => { try { const r = indexedDB.open("vc_music", 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); },
+  async put(k, v){ const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction("f", "readwrite"); t.objectStore("f").put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); },
+  async get(k){ const db = await this.open(); return new Promise((res, rej) => { const r = db.transaction("f").objectStore("f").get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async del(k){ const db = await this.open(); return new Promise(res => { const t = db.transaction("f", "readwrite"); t.objectStore("f").delete(k); t.oncomplete = res; }); }
+};
+function setUserTrack(blob, name){ if (MUS.user) URL.revokeObjectURL(MUS.user.url); MUS.user = { url: URL.createObjectURL(blob), name }; BGM.dataset.src = ""; }
+idb.get("user").then(v => { if (v && v.blob) { setUserTrack(v.blob, v.name); renderMus(); applyMusic(); } }).catch(() => {});
+function renderMus(){
+  const box = $("musList"); if (!box) return; box.innerHTML = "";
+  const row = (id, n, d) => {
+    const b = document.createElement("button"); b.className = "mrow" + (MUS.id === id ? " on" : ""); b.type = "button";
+    const a = document.createElement("div"); a.className = "mn"; a.textContent = (MUS.id === id ? "▶ " : "") + n; b.appendChild(a);
+    const c = document.createElement("div"); c.className = "md"; c.textContent = d; b.appendChild(c);
+    b.onclick = () => { MUS.id = id; if (!MUS.on) MUS.on = true; saveMusic(); applyMusic(); renderMus(); }; box.appendChild(b);
+  };
+  GROUPS.forEach(gr => {
+    const h = document.createElement("div"); h.textContent = gr.t; h.style.cssText = "margin:10px 0 2px;font-size:18px;color:var(--leaf)"; box.appendChild(h);
+    const items = MUSIC.filter(m => m.g === gr.g);
+    if (!items.length) { const e = document.createElement("div"); e.textContent = "Chưa có bài"; e.style.cssText = "padding:4px 8px;opacity:.6;font-size:16px"; box.appendChild(e); }
+    items.forEach(m => row(m.id, m.n, m.d));
+  });
+  if (MUS.user) row("user", "Nhạc của bạn: " + MUS.user.name, "Tệp bạn đã tải lên, lưu trong trình duyệt này");
+  $("musToggle").textContent = MUS.on ? "Tắt nhạc" : "Bật nhạc";
+  $("musVol").value = Math.round(MUS.vol * 100); $("musVolN").textContent = Math.round(MUS.vol * 100) + "%";
+  $("musDel").hidden = !MUS.user;
+}
+function openMus(){ if (overlay && $("musP").hidden) return; overlay = true; $("musP").hidden = false; renderMus(); }
+function closeMus(){ overlay = false; $("musP").hidden = true; }
+$("musBtn").onclick = () => { if (!$("musP").hidden) closeMus(); else openMus(); };
+$("musX").onclick = closeMus;
+$("musToggle").onclick = () => { MUS.on = !MUS.on; saveMusic(); applyMusic(); renderMus(); };
+const setVol = v => { v = Math.max(0, Math.min(100, v)); $("musVol").value = v; $("musVol").oninput(); };
+$("musMinus").onclick = () => setVol(+$("musVol").value - 10); $("musPlus").onclick = () => setVol(+$("musVol").value + 10);
+$("musVol").oninput = () => { MUS.vol = $("musVol").value / 100; $("musVolN").textContent = $("musVol").value + "%"; BGM.volume = MUS.vol; saveMusic(); };
+$("musUp").onclick = () => $("musFile").click();
+$("musFile").onchange = async () => {
+  const f = $("musFile").files[0]; $("musFile").value = ""; if (!f) return;
+  if (!/^audio\//.test(f.type) && !/\.(mp3|ogg|wav|m4a|aac|flac)$/i.test(f.name)) { toast("Hãy chọn tệp âm thanh (mp3, ogg, wav, m4a)"); return; }
+  if (f.size > 40 * 1024 * 1024) { toast("Tệp quá lớn (tối đa 40 MB)"); return; }
+  setUserTrack(f, f.name.slice(0, 40)); MUS.id = "user"; MUS.on = true; saveMusic(); MUS.cur = null;
+  try { await idb.put("user", { blob: f, name: f.name.slice(0, 40) }); } catch (e) { toast("Không lưu được lâu dài, chỉ dùng cho lần này"); }
+  applyMusic(); renderMus();
+};
+$("musDel").onclick = async () => { if (MUS.user) { URL.revokeObjectURL(MUS.user.url); MUS.user = null; } try { await idb.del("user"); } catch (e) {} if (MUS.id === "user") MUS.id = "file"; BGM.dataset.src = ""; MUS.cur = null; saveMusic(); applyMusic(); renderMus(); };
+BGM.volume = MUS.vol;
 
 /* ===== Trích xuất dữ liệu (file JSON) ===== */
 function saveJSON(data, name){
@@ -1107,7 +1225,8 @@ function gardenAct(tx, ty){
   const p = plotAt(tx, ty);
   if (p < 0) { toast("Đi vào trong một ô vườn nhé"); return; }
   const pl = G.plots[p]; if (!pl) return;
-  const id = ty * W + tx, key = String(id), tile = pl.tiles[key] || null, tool = TOOLS[S.tool];
+  let id = ty * W + tx, key = String(id), tile = pl.tiles[key] || null, tool = TOOLS[S.tool];
+  if (!(tile && tile.c)) { const o = bigCanopyOwner(tx, ty); if (o) { id = o[1] * W + o[0]; key = String(id); tile = pl.tiles[key] || tile; } }
   if (!pl.o) {
     if (G.mine >= 0) toast("Bạn đã có ô vườn rồi");
     else netSend({ t: "gclaim", p });
@@ -1130,6 +1249,7 @@ function gardenAct(tx, ty){
     const d = CROPS[S.seed];
     if (!(tile && tile.tl)) toast("Hãy cuốc đất trước");
     else if (tile && tile.c) toast("Ô đất này đã có cây");
+    else if (bigNearTile(tx, ty)) toast("Gần cây to, không còn chỗ để trồng");
     else if (gardenNear(pl, tx, ty)) toast("Trồng cách xa một chút để cây có chỗ lớn");
     else if (S.inv[d.seed] <= 0) toast("Hết hạt " + d.n + ". Mua ở cửa hàng!");
     else { S.inv[d.seed]--; netSend({ t: "gact", p, id, a: "seed", seed: S.seed }); floatText("Gieo", tx * T + 8, ty * T, "#b8f08a"); refreshHud(); }
@@ -1351,6 +1471,7 @@ const VIL = [
   { id: "buu", name: "Anh Bưu", sx: 14, sy: 8, b: [10, 8, 22, 9], sp: 20, look: { shirt: "#2f8f83", pants: "#2d4a8a", hair: "#3b2a1c", hat: "cap", cap: "#2f8f83" } },
   { id: "mer", name: "Thương nhân", sx: 20, sy: 11, b: [20, 11, 21, 12], sp: 0, win: [10 / 24, 16 / 24], look: { shirt: "#6a3fa0", pants: "#3a2a5a", hair: "#2a1a10", beard: "#9a9aa8", hat: "cap", cap: "#f4c95d" } },
   { id: "mer2", name: "Thương nhân", sx: 44, sy: 12, b: [43, 12, 46, 13], sp: 0, win: [10 / 24, 16 / 24], online: true, look: { shirt: "#6a3fa0", pants: "#3a2a5a", hair: "#2a1a10", beard: "#9a9aa8", hat: "cap", cap: "#f4c95d" } },
+  { id: "nong", name: "Bác Nông", sx: 91, sy: 14, b: [87, 11, 92, 15], sp: 10, online: true, noSleep: true, look: { shirt: "#5d8a3a", pants: "#2d4a8a", hair: "#3b2a1c", beard: "#3b2a1c", hat: "straw" } },
   { id: "ba", name: "Bác Ba", sx: 29, sy: 8, b: [26, 7, 32, 9], sp: 8, look: { shirt: "#4f7a5a", pants: "#3a3a3a", hair: "#8a8a94", beard: "#c8c8d0", hat: "straw" } },
   { id: "tam", name: "Chị Tâm", sx: 34, sy: 8, b: [32, 7, 37, 9], sp: 10, look: { shirt: "#d46a8a", pants: "#4a3a6a", hair: "#2a1a10", long: 1, hat: "flower" } }
 ];
@@ -1364,12 +1485,12 @@ function spawnNpc(n){
   }
   if (best) { n.x = best[0]; n.y = best[1]; }
 }
-for (let i = VIL.length - 1; i >= 0; i--) if (VIL[i].id !== "mer2") VIL.splice(i, 1); // chỉ còn thương nhân khu online
+for (let i = VIL.length - 1; i >= 0; i--) if (VIL[i].id !== "mer2" && VIL[i].id !== "nong") VIL.splice(i, 1); // chỉ còn thương nhân và bác nông dân ở khu online
 VIL.forEach(n => { n.dir = "down"; n.fr = 0; n.ft = 0; n.mode = "idle"; n.t = Math.random() * 2; n.vx = n.vy = 0; n.x = n.y = 0; n.on = false; });
 function updateVillagers(dt){
   const sl = asleep();
   for (const n of VIL) {
-    const gone = sl || (n.win && (S.day < n.win[0] || S.day >= n.win[1])) || (n.online && !net.on);
+    const gone = (sl && !n.noSleep) || (n.win && (S.day < n.win[0] || S.day >= n.win[1])) || (n.online && !net.on);
     if (gone) { if (n.on && n.win && playing) { toast(n.name + " đã rời làng"); if (!$("mshop").hidden) closeMShop(); } n.on = false; continue; }
     if (!n.on) { spawnNpc(n); if (!inHome && Math.hypot(S.px - n.x, S.py - n.y) < 16) continue; n.on = true; n.mode = "idle"; n.t = 1; if (n.win && playing) toast(n.name + " đã đến làng!"); }
     if (dlg && NPC === n) {
@@ -1403,6 +1524,7 @@ function nearVillager(){
   return best;
 }
 const VTIPS = {
+  nong: ["Hạt giống ở quầy bên cạnh, nhớ cuốc đất rồi mới gieo nhé.", "Cây nhiều lần thu hoạch tuy chậm nhưng sinh lời lâu dài.", "Đừng quên tưới cây, khô quá lâu là cây chết đó."],
   bay: ["Cá càng quý thì vùng xanh càng hẹp và vạch chạy càng nhanh.", "Kéo cần sớm quá là cá sợ chạy mất đấy cháu.", "Thỉnh thoảng câu trúng cả giày cũ. Chuyện thường thôi."],
   hoa: ["Cây chỉ lớn thêm khi được tưới. Mỗi lần lên một bậc là phải tưới lại.", "Bí ngô lớn chậm nhưng bán được giá nhất vườn.", "Nhớ cuốc đất trước rồi mới gieo hạt nhé."],
   mit: ["Mình thấy cá vàng trong hồ rồi. Nó lấp lánh lắm!", "Bà Lan nấu canh ngon nhất làng.", "Đừng giẫm lên luống rau của cô Hoa nha!", "Tối là mình phải về nhà ngủ đó."],
@@ -1410,12 +1532,58 @@ const VTIPS = {
   ba: ["Nhà bác ở cạnh cửa làng, sáng nào bác cũng ra sân hít khí trời.", "Đừng để đất khô quá, cây cà rốt cần nước đều đấy cháu.", "Hồi trẻ bác cũng câu cá ở hồ, mà chậm hơn ông Bảy nhiều."],
   tam: ["Nhà em có vườn hoa nhỏ phía sau. Cây dâu mới trồng nên chưa ra quả đâu.", "Đi qua cổng gỗ là tới Vườn chung. Ở đó đất đẹp lắm.", "Nhớ ghé hỏi bà Lan xem có việc gì không nhé."]
 };
+
+/* ===== Nhiệm vụ của bác Nông (gần Quầy hạt giống ở khu online) ===== */
+const FQ = [
+  { k: { carrot: 5 }, c: 100, s: { sd_straw: 2 }, t: "Vụ này bác thiếu rau ăn. Mang giúp bác 5 củ cà rốt nhé." },
+  { k: { straw: 3 }, c: 160, t: "Cháu gái bác thích dâu lắm. Mang cho bác 3 quả dâu." },
+  { k: { f_roi: 3 }, c: 130, t: "Bác thèm canh cá. Câu giúp bác 3 con cá rô ở hồ nhé." },
+  { k: { pump: 2 }, c: 300, s: { sd_tomato: 2 }, t: "Bác muốn nấu chè bí ngô. Cần 2 quả bí ngô." },
+  { k: { tomato: 4 }, c: 380, t: "Bác làm nước sốt, cần 4 quả cà chua." },
+  { k: { corn: 5 }, c: 480, s: { sd_melon: 1 }, t: "Hội làng sắp tới, bác cần 5 bắp ngô." },
+  { k: { f_chep: 2, f_hoi: 1 }, c: 560, t: "Bác muốn đãi khách: 2 cá chép và 1 cá hồi." },
+  { k: { melon: 2 }, c: 800, t: "Dưa hấu ngọt mát cho mùa nắng. Mang cho bác 2 quả dưa hấu." },
+  { k: { grape: 3 }, c: 950, s: { sd_mango: 1 }, t: "Bác muốn ủ rượu nho. Cần 3 chùm nho." },
+  { k: { mango: 3 }, c: 1300, t: "Xoài chín là món bác thích nhất. Mang cho bác 3 quả xoài." }
+];
+const FQ_REP = ["carrot", "straw", "pump", "tomato", "chili", "melon", "grape", "corn", "apple", "pine", "orange", "lemon", "mango", "coconut"];
+function farmerQuest(){
+  const q = S.nq || (S.nq = {}), st = q.nong || 0, idx = Math.max(0, st - 1);
+  let d;
+  if (idx < FQ.length) d = FQ[idx];
+  else {
+    const j = idx - FQ.length, k = FQ_REP[j % FQ_REP.length], n = 3 + (j % 4), it = ITEMS[k];
+    d = { k: { [k]: n }, c: Math.round(it.sell * (it.kg ? 1.25 : 1) * n * 1.5) + 50, t: "Bác lại cần thêm hàng cho đơn mới: " + n + " " + it.n.toLowerCase() + ". Giá bác trả cao hơn cửa hàng đó!", rep: 1 };
+  }
+  const items = Object.keys(d.k).map(k => ({ k, name: ITEMS[k].n, need: d.k[k], have: S.inv[k] || 0 }));
+  return { idx, st, d, items, ok: items.every(i => i.have >= i.need) };
+}
+const needText = items => items.map(i => i.need + " " + i.name.toLowerCase()).join(", ");
+function removeItems(k, n){
+  const have = S.inv[k] || 0; n = Math.min(n, have);
+  if (ITEMS[k].kg) { const kg = (S.wt && S.wt[k] != null) ? S.wt[k] : have * 1.25; S.wt = S.wt || {}; S.wt[k] = n >= have ? 0 : round1(Math.max(0, kg - kg * n / have)); }
+  S.inv[k] = have - n;
+}
+function talkFarmer(n){
+  const nm = S.name, q = S.nq || (S.nq = {}); NPC = n;
+  let fq = farmerQuest();
+  if (!fq.st) { say(["Chào " + nm + "! Bác là Nông, làm ruộng gần quầy hạt giống này mấy chục năm rồi.", "Bác có vài việc nhờ cháu, làm xong bác trả công hậu hĩnh.", fq.d.t + " (" + needText(fq.items) + ", thưởng " + fq.d.c + " xu)"], () => { q.nong = 1; refreshHud(); toast("Nhiệm vụ mới: " + needText(fq.items)); }); return; }
+  if (!fq.ok) { say([fq.d.t, "Cháu có " + fq.items.map(i => Math.min(i.have, i.need) + "/" + i.need + " " + i.name.toLowerCase()).join(", ") + ". Thưởng " + fq.d.c + " xu" + (fq.d.s ? " và hạt giống" : "") + "."]); return; }
+  const next = () => { q.nong = fq.st + 1; const nx = farmerQuest(); return nx; };
+  say(["Đúng thứ bác cần rồi! Cảm ơn cháu nhiều.", "Đây là " + fq.d.c + " xu" + (fq.d.s ? " và ít hạt giống" : "") + " của cháu."], () => {
+    fq.items.forEach(i => removeItems(i.k, i.need)); S.coins += fq.d.c;
+    if (fq.d.s) for (const k in fq.d.s) S.inv[k] = (S.inv[k] || 0) + fq.d.s[k];
+    const nx = next(); refreshHud(); toast("Hoàn thành! Nhận " + fq.d.c + " xu" + (fq.d.s ? " và hạt giống" : ""));
+    setTimeout(() => { if (!dlg && !overlay) say(["Bác còn việc này nữa nếu cháu rảnh:", nx.d.t + " (" + needText(nx.items) + ", thưởng " + nx.d.c + " xu)"]); }, 300);
+  });
+}
 let vtipI = 0;
 function talkVillager(n){
   NPC = n; const nm = S.name, q = S.nq || (S.nq = {}), st = q[n.id] || 0, inv = S.inv;
   const dx = S.px - n.x, dy = S.py - n.y; n.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down");
   const tip = () => say([VTIPS[n.id][vtipI++ % VTIPS[n.id].length]]);
   const pay = (take, key, cnt, coins, next, msg, extra) => () => { inv[key] -= cnt; S.coins += coins; if (extra) extra(); q[n.id] = next; refreshHud(); toast(msg); };
+  if (n.id === "nong") { talkFarmer(n); return; }
   if (n.id === "ba" || n.id === "tam") {
     NPC = n;
     const lines = n.id === "ba"
@@ -1448,6 +1616,9 @@ function talkVillager(n){
 const MERCH = [
   { id: "rod2", n: "Cần câu tốt", d: "thanh trắng rộng hơn khi câu", p: 250, k: "up" },
   { id: "can2", n: "Bình tưới sắt", d: "cây lớn nhanh hơn 30%", p: 180, k: "up" },
+  { id: "spr1", n: "Vòi phun tự động", d: "tự tưới cả luống, lớn nhanh hơn 30%, trái bự 8%", p: 5000, k: "spr", lv: 1 },
+  { id: "spr2", n: "Vòi phun cao cấp", d: "tự tưới cả luống, lớn nhanh hơn 60%, trái bự 11%", p: 20000, k: "spr", lv: 2 },
+  { id: "spr3", n: "Vòi phun siêu cấp", d: "tự tưới cả luống, lớn nhanh hơn 100%, trái bự 14%", p: 500000, k: "spr", lv: 3 },
   { id: "hoe2", n: "Cuốc sắt", d: "mỗi lần cuốc được 2 ô", p: 150, k: "up" },
   { id: "pfood", n: "Thức ăn thú x5", d: "cho thú cưng ăn", p: 30, k: "food" },
   { id: "dog", n: "Chó con", d: "thú cưng", p: 300, k: "pet", pn: "Cún" },
@@ -1461,7 +1632,7 @@ function renderMShop(){
   MERCH.forEach(m => {
     const row = document.createElement("div"); row.className = "row"; const sp = document.createElement("span");
     sp.textContent = m.n + " (" + m.d + ")"; row.appendChild(sp);
-    const own = m.k === "up" ? S.up[m.id] : (m.k === "pet" && S.pet);
+    const own = m.k === "up" ? S.up[m.id] : m.k === "spr" ? (S.up.spr || 0) >= m.lv : (m.k === "pet" && S.pet);
     const b = document.createElement("button"); b.textContent = own ? (m.k === "pet" ? "Có thú rồi" : "Đã có") : "Mua " + m.p; b.disabled = !!own; b.onclick = () => buyM(m);
     row.appendChild(b); box.appendChild(row);
   });
@@ -1469,6 +1640,7 @@ function renderMShop(){
 function buyM(m){
   if (S.coins < m.p) { toast("Không đủ xu"); return; }
   if (m.k === "up") S.up[m.id] = 1;
+  else if (m.k === "spr") S.up.spr = m.lv;
   else if (m.k === "food") { if (!S.pet) { toast("Bạn chưa có thú cưng"); return; } S.pfood += 5; }
   else { if (S.pet) { toast("Bạn đã có thú cưng"); return; } S.pet = { t: m.id, name: m.pn, exp: 0, hu: 80, pt: 0 }; PET.init = false; }
   S.coins -= m.p; toast("Đã mua " + m.n); refreshHud(); renderMShop();
@@ -1650,7 +1822,7 @@ function netMsg(m){
   else if (m.t === "auth") onAuth(m);
   else if (m.t === "synced") applySynced(m.save);
   else if (m.t === "gmsg") { toast(m.m); }
-  else if (m.t === "gitem") { addFruit(m.k, m.q, m.kg || 0); refreshHud(); toast("Thu hoạch " + m.n + (m.kg ? " (" + m.kg + " kg)" : "") + " ở Vườn chung!"); }
+  else if (m.t === "gitem") { addFruit(m.k, m.q, m.kg || 0); refreshHud(); toast("Thu hoạch " + m.n + (m.kg ? " (" + m.kg + " kg)" : "") + (m.bf ? " · trái bự!" : "") + " ở Vườn chung!"); }
 }
 function netTick(dt){
   for (const k in net.players) {
@@ -1796,6 +1968,7 @@ addEventListener("keydown", e => {
   if (k === "escape" && !$("shop").hidden) closeShop();
   if (k === "escape" && !$("bag").hidden) closeBag();
   if (k === "escape" && !$("dex").hidden) closeDex();
+  if (k === "escape" && !$("musP").hidden) closeMus();
   if (k === "escape" && !$("lookP").hidden) $("lookX").onclick();
   if (k === "escape" && !$("mshop").hidden) closeMShop();
 });
@@ -1921,6 +2094,7 @@ function fmtN(n){ return Math.round(n).toLocaleString("vi-VN"); }
 function renderDex(){
   $("dexTabC").style.outline = dexTab === "c" ? "3px solid var(--gold)" : "none";
   $("dexTabF").style.outline = dexTab === "f" ? "3px solid var(--gold)" : "none";
+  $("dexTabQ").style.outline = dexTab === "q" ? "3px solid var(--gold)" : "none";
   const box = $("dexList"); box.innerHTML = "";
   const add = (title, color, lines, node) => {
     const row = document.createElement("div"); row.style.cssText = "padding:8px 0;border-bottom:2px solid var(--line)";
@@ -1930,6 +2104,14 @@ function renderDex(){
     lines.forEach(l => { const d = document.createElement("div"); d.style.cssText = "font-size:15px;opacity:.9;padding:1px 0"; d.textContent = l; row.appendChild(d); });
     box.appendChild(row);
   };
+  if (dexTab === "q") {
+    const fq = farmerQuest(), done = Math.max(0, fq.st - 1);
+    if (!fq.st) add("Bác Nông", "#5d8a3a", ["Chưa nhận nhiệm vụ nào.", "Bác Nông ở khu online, ngay gần Quầy hạt giống. Đến nói chuyện với bác để nhận việc."]);
+    else add("Nhiệm vụ hiện tại" + (fq.d.rep ? " (đơn hàng)" : " " + (fq.idx + 1) + "/" + FQ.length), "#5d8a3a",
+      [fq.d.t].concat(fq.items.map(i => "• " + i.name + ": " + Math.min(i.have, i.need) + "/" + i.need), ["Thưởng: " + fq.d.c.toLocaleString("vi-VN") + " xu" + (fq.d.s ? " + " + Object.keys(fq.d.s).map(k => fq.d.s[k] + " " + ITEMS[k].n.toLowerCase()).join(", ") : ""), fq.ok ? "Đã đủ đồ, mang đến cho bác Nông!" : "Chưa đủ đồ."]));
+    add("Đã hoàn thành", "#f4c95d", [done + " nhiệm vụ", "Làm xong " + FQ.length + " nhiệm vụ đầu, bác sẽ liên tục nhờ các đơn hàng mới với giá tốt."]);
+    return;
+  }
   if (dexTab === "c") {
     const note = document.createElement("div"); note.style.cssText = "font-size:14px;opacity:.8;padding:4px 0";
     note.textContent = "Cây lớn qua 3 giai đoạn, mỗi giai đoạn phải được tưới. Cây chưa chín mà khô nước quá " + DRY_LIMIT + " giây sẽ chết. Thời gian tính khi cây được tưới, chưa kể thời tiết.";
@@ -1942,6 +2124,8 @@ function renderDex(){
       lines.push("Giá hạt: " + fmtN(sd.buy) + " xu" + (sd.buy >= 100000 ? " (hạt hiếm, cửa hàng ít khi có)." : "."));
       lines.push("Giá bán: " + fmtN(it.sell) + " xu/" + (it.kg ? "kg" : "quả") + (it.kg ? ". Mỗi quả nặng khoảng 0,5-2 kg." : "."));
       if (d.multi) lines.push("Sau 5 lần thu hoạch cây thành cây to, mỗi lần cho 3 quả. Cần trồng cách các cây nhiều lần khác 1 ô.");
+      if (TREE_CROPS.includes(k)) lines.push("Cây ăn quả: không đi xuyên qua được. Có " + Math.round(GIANT_CHANCE * 100) + "% cơ hội mọc thành cây to ngay khi trồng (cần 3x3 ô trống). Cây to chiếm 3 ô ngang, các ô xung quanh không trồng được.");
+      else lines.push("Cây nhỏ: đi xuyên qua được.");
       const rc = RECIPES.find(r => r.from === d.item); if (rc) lines.push("Chế biến được thành " + rc.name + " ở bếp (giá bán " + fmtN(ITEMS[rc.to].sell) + " xu/kg).");
       add(d.n, d.c, lines);
     });
@@ -1966,6 +2150,7 @@ function closeDex(){ overlay = false; $("dex").hidden = true; }
 $("dexBtn").onclick = openDex; $("dexX").onclick = closeDex;
 $("dexTabC").onclick = () => { dexTab = "c"; renderDex(); };
 $("dexTabF").onclick = () => { dexTab = "f"; renderDex(); };
+$("dexTabQ").onclick = () => { dexTab = "q"; renderDex(); };
 
 /* Nút lên/xuống để xem túi đồ: bấm một lần cuộn một đoạn, giữ nút sẽ cuộn liên tục */
 let bagRep = 0;
@@ -2049,7 +2234,7 @@ if (false && old) { $("cont").hidden = false; $("cont").onclick = () => { Object
 /* ----- Vẽ ----- */
 /* Phóng to cây cho dễ nhìn: cây ăn trái to hơn cây thường */
 function drawCrop(c, x, y){
-  const sc = TREE_CROPS.includes(c.t) ? 1.6 : 1.35, cx = x + 8, base = y + 14;
+  const sc = isBigTree(c) ? 3.2 : (TREE_CROPS.includes(c.t) ? 1.6 : 1.35), cx = x + 8, base = y + 14;
   ctx.save(); ctx.translate(cx, base); ctx.scale(sc, sc); ctx.translate(-cx, -base);
   drawCropRaw(c, x, y);
   ctx.restore();
@@ -2156,12 +2341,13 @@ function render(t){
     rect(ctx, "#7ccdf5", x * T - camX + o + 1, y * T - camY + 4 + (x % 3) * 3, 4, 1);
     rect(ctx, "#2f78b8", x * T - camX + 8 - (o >> 1), y * T - camY + 11, 3, 1);
   }
+  const bigTrees = [];
   for (const k in S.tilled) {
     const id = +k, x = id % W, y = (id / W) | 0; if (x < x0 || x > x1 || y < y0 || y > y1) continue;
     const c = S.crops[id], px = x * T - camX, py = y * T - camY;
     rect(ctx, c && c.w ? "#4a2e1d" : "#5e3b27", px + 1, py + 1, 14, 14);
     rect(ctx, "#4a2e1d", px + 2, py + 5, 12, 1); rect(ctx, "#4a2e1d", px + 2, py + 10, 12, 1);
-    if (c) { drawCrop(c, px, py); cropKgLabel(c, x, y, px, py); }
+    if (c) { if (isBigTree(c)) bigTrees.push({ y: y * T + 12, d: () => { drawCrop(c, px, py); cropKgLabel(c, x, y, px, py); } }); else { drawCrop(c, px, py); cropKgLabel(c, x, y, px, py); } }
   }
   for (const pl of G.plots) {
     if (!pl) continue;
@@ -2169,7 +2355,7 @@ function render(t){
       const id = +k, x = id % W, y = (id / W) | 0; if (x < x0 || x > x1 || y < y0 || y > y1) continue;
       const tl = pl.tiles[k], px = x * T - camX, py = y * T - camY;
       if (tl.tl) { rect(ctx, tl.c && tl.c.w ? "#4a2e1d" : "#5e3b27", px + 1, py + 1, 14, 14); rect(ctx, "#4a2e1d", px + 2, py + 5, 12, 1); rect(ctx, "#4a2e1d", px + 2, py + 10, 12, 1); }
-      if (tl.c) { drawCrop(tl.c, px, py); cropKgLabel(tl.c, x, y, px, py); }
+      if (tl.c) { if (isBigTree(tl.c)) bigTrees.push({ y: y * T + 12, d: () => { drawCrop(tl.c, px, py); cropKgLabel(tl.c, x, y, px, py); } }); else { drawCrop(tl.c, px, py); cropKgLabel(tl.c, x, y, px, py); } }
     }
   }
   { const cx = 93 * T + 8 - camX, cy = 15 * T - 6 - camY; if (cx > -80 && cx < cw + 80 && cy > -30 && cy < ch + 30) label("Quầy hạt giống", cx, cy, "#f4e7b0"); }
@@ -2190,11 +2376,15 @@ function render(t){
     rect(ctx, "#e8404f", bx - 2, by - 2, 4, 2); rect(ctx, "#f3ecd8", bx - 2, by, 4, 2);
     if (F.st === "bite") label("!", bx, by - 6, "#f4c95d");
   }
-  const ents = VIL.filter(n => n.on).map(n => ({ y: n.y, d: () => drawVillager(ctx, Math.round(n.x - camX), Math.round(n.y - camY), n.look, n.dir, n.mode === "walk" ? n.fr : 0) }));
+  const ents = VIL.filter(n => n.on).map(n => ({ y: n.y, d: () => {
+    drawVillager(ctx, Math.round(n.x - camX), Math.round(n.y - camY), n.look, n.dir, n.mode === "walk" ? n.fr : 0);
+    if (n.id === "nong") { const fq = farmerQuest(); label(n.name, n.x - camX, n.y - camY - 24, "#8bd17c"); label(fq.st && fq.ok ? "?" : "!", n.x - camX, n.y - camY - 34, fq.st && fq.ok ? "#f4c95d" : "#fff"); }
+  } }));
   if (playing) ents.push({ y: S.py, d: () => { drawChar(ctx, Math.round(S.px - camX), Math.round(S.py - camY), S.gender, S.face, P.moving ? P.frame : 0, S.look); drawHeld(ctx, Math.round(S.px - camX), Math.round(S.py - camY), S.face); } });
   else ents.push({ y: 10 * T, d: () => drawChar(ctx, 11 * T + 8 - camX, 10 * T - camY, "boy", "down", 0, S.look) });
   if (S.pet && playing && PET.init) ents.push({ y: PET.y, d: () => drawPet(ctx, Math.round(PET.x - camX), Math.round(PET.y - camY), S.pet, PET.fx, PET.fr) });
   Object.values(net.players).filter(p => p.r === "out").forEach(p => ents.push({ y: p.y, d: () => drawRemote(p) }));
+  bigTrees.forEach(o => ents.push(o));
   ents.sort((a, b) => a.y - b.y).forEach(o => o.d());
   const night = Math.max(0, -Math.cos((S.day - 0.5) * Math.PI * 2) - 0.2) * 0.3;
   if (night > 0.01) { ctx.fillStyle = "rgba(15,20,70," + night.toFixed(2) + ")"; ctx.fillRect(0, 0, cw, ch); }
