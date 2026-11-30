@@ -111,3 +111,16 @@ Mã mở khóa chỉ kiểm tra trên client, không an toàn tuyệt đối. Kh
 - Cây to cạnh ghế ven hồ được mở rộng thành cụm 5 ô, tán kéo sát bãi cát.
 - Cây đại thụ cạnh ghế có tán lớn, cành vươn ra và phủ lên bãi cát. Thân cây chắn đường, tán thì đi qua được.
 - Ghế ven hồ không đi qua được. Đứng sát ghế và bấm A để ngồi.
+- Tán đại thụ cũng là vật cản, không đi lên được.
+
+## Hiệu ứng thời tiết
+- Nắng đẹp: nền vàng ấm, có vài hạt sáng lơ lửng.
+- Mưa: nền xanh xám, mưa rơi chéo.
+- Hạn hán: nền nâu bụi, bụi bay ngang.
+- Sương giá: nền trắng mờ, bông tuyết rơi chậm.
+- Bão: nền tối, gió quét ngang và lá bay.
+- Hiệu ứng chỉ là hình ảnh, không thay đổi cách tính lớn của cây.
+
+## Hướng dẫn người mới
+- Lần đầu vào game sẽ hiện 10 bước hướng dẫn: di chuyển, cuốc đất, mua hạt, gieo, lấy nước, thu hoạch, bán, câu cá, shop gear, nhiệm vụ.
+- Bấm **Bỏ qua hướng dẫn** để tắt hẳn. Bấm **Hướng dẫn** trên thanh để xem lại bất cứ lúc nào.
