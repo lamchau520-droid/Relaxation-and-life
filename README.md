@@ -109,3 +109,5 @@ Mã mở khóa chỉ kiểm tra trên client, không an toàn tuyệt đối. Kh
 - Shop gear bán: vòi phun tự động (3 cấp), Bình tưới sắt, Cuốc sắt, Cần câu tốt.
 - Thương nhân chỉ còn bán thú cưng và thức ăn cho thú.
 - Cây to cạnh ghế ven hồ được mở rộng thành cụm 5 ô, tán kéo sát bãi cát.
+- Cây đại thụ cạnh ghế có tán lớn, cành vươn ra và phủ lên bãi cát. Thân cây chắn đường, tán thì đi qua được.
+- Ghế ven hồ không đi qua được. Đứng sát ghế và bấm A để ngồi.
