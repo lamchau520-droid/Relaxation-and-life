@@ -98,3 +98,13 @@ Mã mở khóa chỉ kiểm tra trên client, không an toàn tuyệt đối. Kh
 - **Vòi phun siêu cấp**: 500.000 xu, lớn nhanh hơn 100%, tỉ lệ trái bự 14%.
 - Các cấp không cộng dồn, mua cấp cao hơn là thay cấp cũ. Bình tưới sắt cũ vẫn giữ nguyên.
 - Trái bự: kg random từ 3 đến 10 kg, cộng vào kg của trái thường (chỉ áp dụng cho trái có kg).
+
+## Ghế ven hồ và cây rơi lá
+- Có một ghế ở bờ hồ. Đứng gần ghế và bấm A để ngồi xuống, sau đó hướng về hồ bấm A để câu cá. Bấm A khi không câu để đứng dậy.
+- Cây to (kể cả cây trong vườn) có lá rơi xuống.
+- Thương nhân và Bác Nông đứng ở bờ hồ, gần chỗ câu cá.
+
+## Shop gear
+- Shop gear nằm ở ô đối diện quầy hạt giống (qua lối đi). Bấm A vào quầy để mở.
+- Shop gear bán: vòi phun tự động (3 cấp), Bình tưới sắt, Cuốc sắt, Cần câu tốt.
+- Thương nhân chỉ còn bán thú cưng và thức ăn cho thú.
