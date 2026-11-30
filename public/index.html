@@ -76,6 +76,11 @@ input{font:inherit;color:var(--text);background:var(--shadow);border:0;padding:8
 .shead{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0}
 .row span{min-width:0}.row button{padding:3px 10px;flex:none}
+#buyList .row,#mList .row{padding:3px 0;border-bottom:1px solid rgba(0,0,0,.08);font-size:15px}
+#buyList .row:last-child,#mList .row:last-child{border-bottom:none}
+#buyList .row button,#mList .row button{padding:2px 8px;font-size:14px}
+#mList .row small,#buyList .row small{opacity:.75;font-size:13px}
+#buyList h3,#sellList h3{margin:6px 0 2px}
 .coinline{color:var(--gold)}
 #menu{flex-direction:column;align-items:center;justify-content:flex-start;gap:14px;overflow-y:auto}
 #menu>.card{margin-top:auto;flex:none}
@@ -331,7 +336,7 @@ function plotAt(x, y){
     const dx = (x - 102) / 5, dy = (y - 16) / 5, d = dx * dx + dy * dy;
     put(x, y, d < 1 ? 1 : (d < 1.4 ? 2 : 0));
   }
-  put(95, 13, 3); // cây cạnh ghế ven hồ
+  for (const [x, y] of [[94, 12], [95, 12], [96, 12], [94, 13], [95, 13]]) put(x, y, 3); // cây to cạnh ghế ven hồ, tán sát bãi cát
   put(93, 15, 13); // quầy hạt giống trong khu online
   put(93, 17, 15); // shop gear đối diện quầy hạt giống
 })();
@@ -717,7 +722,7 @@ function drawBench(ox, oy){
 const LEAF_COL = ["#6fae3a", "#8fc24a", "#d9a441", "#c8702a"];
 const leaves = []; let leafT = 0;
 function leafSources(x0, y0, x1, y1){
-  const out = [[95, 13]];
+  const out = [[95, 12], [96, 12], [94, 13], [95, 13]];
   const inView = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
   for (const k in S.crops) { const c = S.crops[k]; if (!isBigTree(c)) continue; const id = +k, x = id % W, y = (id / W) | 0; if (inView(x, y)) out.push([x, y]); }
   for (const pl of G.plots) { if (!pl) continue; for (const k in pl.tiles) { const tl = pl.tiles[k]; if (!isBigTree(tl.c)) continue; const id = +k, x = id % W, y = (id / W) | 0; if (inView(x, y)) out.push([x, y]); } }
@@ -1306,7 +1311,7 @@ function renderShop(){
   // Hạt giống: sắp theo giá mua, thấp đến cao
   keys.filter(k => ITEMS[k].buy).sort((a, b) => ITEMS[a].buy - ITEMS[b].buy).forEach(k => {
     const it = ITEMS[k], row = document.createElement("div"); row.className = "row";
-    row.innerHTML = "<span>" + priceDot(it.buy) + it.n + " (có " + S.inv[k] + ", kho " + S.shop.st[k] + ")</span>";
+    row.innerHTML = "<span>" + priceDot(it.buy) + it.n + " <small>· có " + S.inv[k] + " · kho " + S.shop.st[k] + "</small></span>";
     const b = document.createElement("button"); b.textContent = "Mua " + it.buy;
     b.disabled = S.shop.st[k] <= 0;
     b.onclick = () => { if (S.shop.st[k] <= 0) return toast("Hết hàng, chờ nhập hàng"); if (S.coins >= it.buy) { S.coins -= it.buy; S.inv[k]++; S.shop.st[k]--; refreshHud(); renderShop(); } else toast("Không đủ xu"); };
@@ -1667,7 +1672,7 @@ function renderMShop(){
   $("mshopCoins").textContent = S.coins; const box = $("mList"); box.innerHTML = "";
   MERCH.filter(m => MSHOP_MODE === "gear" ? (m.k === "up" || m.k === "spr") : (m.k === "food" || m.k === "pet")).forEach(m => {
     const row = document.createElement("div"); row.className = "row"; const sp = document.createElement("span");
-    sp.textContent = m.n + " (" + m.d + ")"; row.appendChild(sp);
+    sp.innerHTML = "<b>" + m.n + "</b><br><small>" + m.d + "</small>"; row.appendChild(sp);
     const own = m.k === "up" ? S.up[m.id] : m.k === "spr" ? (S.up.spr || 0) >= m.lv : (m.k === "pet" && S.pet);
     const b = document.createElement("button"); b.textContent = own ? (m.k === "pet" ? "Có thú rồi" : "Đã có") : "Mua " + m.p; b.disabled = !!own; b.onclick = () => buyM(m);
     row.appendChild(b); box.appendChild(row);
