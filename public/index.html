@@ -267,7 +267,7 @@ const map = new Uint8Array(W * H);
 const deco = new Uint8Array(W * H);
 const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 3 : map[y * W + x];
 const put = (x, y, v) => { if (x >= 0 && y >= 0 && x < W && y < H) map[y * W + x] = v; };
-const SOLID = new Set([1, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+const SOLID = new Set([1, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
 /* Vườn chung: 8 ô vườn, mỗi ô 6x4 ô đất, nằm ở x 41..74, y 4..20 */
 const PLOTN = 8;
 const plotX = p => 41 + (p % 4) * 13, plotY = p => 3 + ((p / 4) | 0) * 14;
@@ -336,9 +336,10 @@ function plotAt(x, y){
     const dx = (x - 102) / 5, dy = (y - 16) / 5, d = dx * dx + dy * dy;
     put(x, y, d < 1 ? 1 : (d < 1.4 ? 2 : 0));
   }
-  for (const [x, y] of [[94, 12], [95, 12], [96, 12], [94, 13], [95, 13]]) put(x, y, 3); // cây to cạnh ghế ven hồ, tán sát bãi cát
+  put(94, 13, 3); // gốc cây đại thụ cạnh ghế (tán vẽ riêng ở render)
   put(93, 15, 13); // quầy hạt giống trong khu online
   put(93, 17, 15); // shop gear đối diện quầy hạt giống
+  put(97, 15, 16); // ghế ven hồ: không đi qua được, bấm A để ngồi
 })();
 
 /* ===== Vẽ bản đồ tĩnh một lần ===== */
@@ -349,7 +350,7 @@ function rect(c, col, x, y, w, h){ c.fillStyle = col; c.fillRect(x, y, w, h); }
 function drawTile(x, y, type){
   if (type === 12) type = 3; // cổng được vẽ như cây; vẫn là lối đi vào khu online
   const r = rng32(x * 131 + y * 17), X = x * T, Y = y * T;
-  const base = {0:"#6bbf59",1:"#3b8fd1",2:"#e3cf8e",3:"#6bbf59",4:"#8a5a3b",5:"#c9a66b",6:"#a0703c",7:"#6bbf59",8:"#6bbf59",9:"#6bbf59",10:"#6bbf59",11:"#6bbf59",12:"#6bbf59",13:"#6bbf59",14:"#6bbf59",15:"#6bbf59"}[type];
+  const base = {0:"#6bbf59",1:"#3b8fd1",2:"#e3cf8e",3:"#6bbf59",4:"#8a5a3b",5:"#c9a66b",6:"#a0703c",7:"#6bbf59",8:"#6bbf59",9:"#6bbf59",10:"#6bbf59",11:"#6bbf59",12:"#6bbf59",13:"#6bbf59",14:"#6bbf59",15:"#6bbf59",16:"#e3cf8e"}[type];
   rect(wx, base, X, Y, T, T);
   const speck = {0:"#5aaa4a",1:"#4aa0e0",2:"#d3be7c",3:"#5aaa4a",4:"#744a30",5:"#b5935a",6:"#8a5d2f"}[type] || "#5aaa4a";
   for (let i = 0; i < 6; i++) rect(wx, speck, X + ((r() * 15) | 0), Y + ((r() * 15) | 0), 1 + ((r() * 2) | 0), 1);
@@ -364,6 +365,7 @@ function drawTile(x, y, type){
   }
   if (type === 14) { rect(wx, "#6b6b6b", X + 2, Y + 4, 12, 10); rect(wx, "#3a3a3a", X + 5, Y + 8, 6, 5); rect(wx, "#f4c95d", X + 6, Y + 9, 4, 2); rect(wx, "#8a8a8a", X + 1, Y + 3, 14, 2); }
   if (type === 13) { rect(wx, "#8a5a3b", X + 1, Y + 8, 14, 8); rect(wx, "#6b4423", X + 2, Y + 8, 1, 8); rect(wx, "#6b4423", X + 13, Y + 8, 1, 8); rect(wx, "#f4c95d", X + 4, Y + 10, 8, 3); for (let k = 0; k < 4; k++) rect(wx, k % 2 ? "#f3ecd8" : "#c0562b", X + k * 4, Y + 2, 4, 4); rect(wx, "#c0562b", X, Y + 2, T, 2); }
+  if (type === 16) { rect(wx, "#4a2e1d", X + 2, Y + 10, 2, 5); rect(wx, "#4a2e1d", X + 12, Y + 10, 2, 5); rect(wx, "#8a5f36", X + 1, Y + 6, 14, 3); rect(wx, "#6b4a2b", X + 1, Y + 2, 14, 3); }
   if (type === 15) { rect(wx, "#5a6b7a", X + 1, Y + 8, 14, 8); rect(wx, "#3d4a57", X + 2, Y + 8, 1, 8); rect(wx, "#3d4a57", X + 13, Y + 8, 1, 8); rect(wx, "#3b8fd1", X, Y + 2, T, 4); rect(wx, "#f3ecd8", X + 3, Y + 2, 2, 4); rect(wx, "#f3ecd8", X + 9, Y + 2, 2, 4); rect(wx, "#2f2f2f", X + 5, Y + 10, 6, 2); rect(wx, "#2f2f2f", X + 4, Y + 12, 8, 2); }
   if (type === 12) { rect(wx, "#7a5025", X + 2, Y + 4, 2, 12); rect(wx, "#7a5025", X + 12, Y + 4, 2, 12); rect(wx, "#a0703c", X, Y + 2, T, 3); rect(wx, "#f4c95d", X + 5, Y + 7, 6, 4); rect(wx, "#10241f", X + 7, Y + 8, 2, 2); }
   const d = deco[y * W + x];
@@ -722,11 +724,18 @@ function drawBench(ox, oy){
 const LEAF_COL = ["#6fae3a", "#8fc24a", "#d9a441", "#c8702a"];
 const leaves = []; let leafT = 0;
 function leafSources(x0, y0, x1, y1){
-  const out = [[95, 12], [96, 12], [94, 13], [95, 13]];
+  const out = [[92, 9], [95, 6], [98, 10], [94, 12]];
   const inView = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
   for (const k in S.crops) { const c = S.crops[k]; if (!isBigTree(c)) continue; const id = +k, x = id % W, y = (id / W) | 0; if (inView(x, y)) out.push([x, y]); }
   for (const pl of G.plots) { if (!pl) continue; for (const k in pl.tiles) { const tl = pl.tiles[k]; if (!isBigTree(tl.c)) continue; const id = +k, x = id % W, y = (id / W) | 0; if (inView(x, y)) out.push([x, y]); } }
   return out;
+}
+function drawGiantTree(ox, oy){
+  const cx = 95 * T + ox + 8, cy = 9 * T + oy + 8;
+  rect(ctx, "#6b4423", cx - 3, cy + 22, 6, 18);
+  const blobs = [[0, 0, 40, "#2f7d3c"], [-38, -4, 26, "#2f7d3c"], [40, -6, 30, "#2f7d3c"], [8, 26, 24, "#2f7d3c"], [-16, -28, 24, "#2f7d3c"], [32, 22, 22, "#2f7d3c"], [-2, -8, 26, "#47a152"], [30, -20, 18, "#47a152"], [-28, 14, 15, "#47a152"]];
+  for (const [bx, by, r, col] of blobs) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx + bx, cy + by, r, 0, Math.PI * 2); ctx.fill(); }
+  for (const [bx, by] of [[-10, -14], [22, -8], [-30, 8], [14, 26], [-6, 22]]) rect(ctx, "#8fc24a", cx + bx, cy + by, 3, 3);
 }
 function updateLeaves(t, x0, y0, x1, y1){
   const dt = Math.min(0.05, Math.max(0, (t - leafT) / 1000)); leafT = t;
@@ -2400,7 +2409,7 @@ function render(t){
     }
   }
   updateLeaves(t, x0, y0, x1, y1);
-  drawBench(-camX, -camY);
+  drawGiantTree(-camX, -camY);
   drawLeaves(-camX, -camY);
   { const cx = 93 * T + 8 - camX, cy = 15 * T - 6 - camY; if (cx > -80 && cx < cw + 80 && cy > -30 && cy < ch + 30) label("Quầy hạt giống", cx, cy, "#f4e7b0"); }
   { const cx = 93 * T + 8 - camX, cy = 17 * T + 22 - camY; if (cx > -80 && cx < cw + 80 && cy > -30 && cy < ch + 30) label("Shop gear", cx, cy, "#8be0ff"); }
