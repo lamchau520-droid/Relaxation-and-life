@@ -175,7 +175,7 @@ input[type=range]{padding:0;box-shadow:none;background:transparent;accent-color:
   </section>
   <section id="mshop" class="screen" hidden>
     <div class="card">
-      <div class="shead"><h2>Thương nhân</h2><button id="mshopX">Đóng</button></div>
+      <div class="shead"><h2 id="mshopTitle">Thương nhân</h2><button id="mshopX">Đóng</button></div>
       <div class="coinline">Xu: <b id="mshopCoins">0</b></div>
       <div id="mList"></div>
     </div>
@@ -262,7 +262,7 @@ const map = new Uint8Array(W * H);
 const deco = new Uint8Array(W * H);
 const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 3 : map[y * W + x];
 const put = (x, y, v) => { if (x >= 0 && y >= 0 && x < W && y < H) map[y * W + x] = v; };
-const SOLID = new Set([1, 3, 7, 8, 9, 10, 11, 12, 13, 14]);
+const SOLID = new Set([1, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
 /* Vườn chung: 8 ô vườn, mỗi ô 6x4 ô đất, nằm ở x 41..74, y 4..20 */
 const PLOTN = 8;
 const plotX = p => 41 + (p % 4) * 13, plotY = p => 3 + ((p / 4) | 0) * 14;
@@ -331,7 +331,9 @@ function plotAt(x, y){
     const dx = (x - 102) / 5, dy = (y - 16) / 5, d = dx * dx + dy * dy;
     put(x, y, d < 1 ? 1 : (d < 1.4 ? 2 : 0));
   }
+  put(95, 13, 3); // cây cạnh ghế ven hồ
   put(93, 15, 13); // quầy hạt giống trong khu online
+  put(93, 17, 15); // shop gear đối diện quầy hạt giống
 })();
 
 /* ===== Vẽ bản đồ tĩnh một lần ===== */
@@ -342,7 +344,7 @@ function rect(c, col, x, y, w, h){ c.fillStyle = col; c.fillRect(x, y, w, h); }
 function drawTile(x, y, type){
   if (type === 12) type = 3; // cổng được vẽ như cây; vẫn là lối đi vào khu online
   const r = rng32(x * 131 + y * 17), X = x * T, Y = y * T;
-  const base = {0:"#6bbf59",1:"#3b8fd1",2:"#e3cf8e",3:"#6bbf59",4:"#8a5a3b",5:"#c9a66b",6:"#a0703c",7:"#6bbf59",8:"#6bbf59",9:"#6bbf59",10:"#6bbf59",11:"#6bbf59",12:"#6bbf59",13:"#6bbf59",14:"#6bbf59"}[type];
+  const base = {0:"#6bbf59",1:"#3b8fd1",2:"#e3cf8e",3:"#6bbf59",4:"#8a5a3b",5:"#c9a66b",6:"#a0703c",7:"#6bbf59",8:"#6bbf59",9:"#6bbf59",10:"#6bbf59",11:"#6bbf59",12:"#6bbf59",13:"#6bbf59",14:"#6bbf59",15:"#6bbf59"}[type];
   rect(wx, base, X, Y, T, T);
   const speck = {0:"#5aaa4a",1:"#4aa0e0",2:"#d3be7c",3:"#5aaa4a",4:"#744a30",5:"#b5935a",6:"#8a5d2f"}[type] || "#5aaa4a";
   for (let i = 0; i < 6; i++) rect(wx, speck, X + ((r() * 15) | 0), Y + ((r() * 15) | 0), 1 + ((r() * 2) | 0), 1);
@@ -357,6 +359,7 @@ function drawTile(x, y, type){
   }
   if (type === 14) { rect(wx, "#6b6b6b", X + 2, Y + 4, 12, 10); rect(wx, "#3a3a3a", X + 5, Y + 8, 6, 5); rect(wx, "#f4c95d", X + 6, Y + 9, 4, 2); rect(wx, "#8a8a8a", X + 1, Y + 3, 14, 2); }
   if (type === 13) { rect(wx, "#8a5a3b", X + 1, Y + 8, 14, 8); rect(wx, "#6b4423", X + 2, Y + 8, 1, 8); rect(wx, "#6b4423", X + 13, Y + 8, 1, 8); rect(wx, "#f4c95d", X + 4, Y + 10, 8, 3); for (let k = 0; k < 4; k++) rect(wx, k % 2 ? "#f3ecd8" : "#c0562b", X + k * 4, Y + 2, 4, 4); rect(wx, "#c0562b", X, Y + 2, T, 2); }
+  if (type === 15) { rect(wx, "#5a6b7a", X + 1, Y + 8, 14, 8); rect(wx, "#3d4a57", X + 2, Y + 8, 1, 8); rect(wx, "#3d4a57", X + 13, Y + 8, 1, 8); rect(wx, "#3b8fd1", X, Y + 2, T, 4); rect(wx, "#f3ecd8", X + 3, Y + 2, 2, 4); rect(wx, "#f3ecd8", X + 9, Y + 2, 2, 4); rect(wx, "#2f2f2f", X + 5, Y + 10, 6, 2); rect(wx, "#2f2f2f", X + 4, Y + 12, 8, 2); }
   if (type === 12) { rect(wx, "#7a5025", X + 2, Y + 4, 2, 12); rect(wx, "#7a5025", X + 12, Y + 4, 2, 12); rect(wx, "#a0703c", X, Y + 2, T, 3); rect(wx, "#f4c95d", X + 5, Y + 7, 6, 4); rect(wx, "#10241f", X + 7, Y + 8, 2, 2); }
   const d = deco[y * W + x];
   if (d && type === 0) {
@@ -700,7 +703,34 @@ const area3Free = (tx, ty) => NEAR8.every(([dx, dy]) => !cropAtTile(tx + dx, ty 
 function bigCanopyOwner(tx, ty){ for (const dx of [-1, 1]) { const c = cropAtTile(tx + dx, ty); if (isBigTree(c)) return [tx + dx, ty, c]; } return null; }
 let gateCool = 0;
 const RUN = { on: false }; // nút Chạy: bấm để bật/tắt, hoặc giữ phím Shift
+/* ===== Ghế ven hồ và cây rơi lá ===== */
+const BENCH = { x: 97, y: 15 };
+let sitting = false;
+const benchPx = () => ({ px: BENCH.x * T + 8, py: BENCH.y * T + 12 });
+const nearBench = () => { const b = benchPx(); return Math.hypot(S.px - b.px, S.py - b.py) < 22; };
+function sitBench(){ const b = benchPx(); S.px = b.px; S.py = b.py; S.face = "right"; sitting = true; toast("Bạn ngồi xuống ghế. Bấm A để câu, bấm A lần nữa để đứng dậy."); }
+function drawBench(ox, oy){
+  const x = BENCH.x * T + ox, y = BENCH.y * T + oy;
+  rect(ctx, "#4a2e1d", x + 2, y + 10, 2, 4); rect(ctx, "#4a2e1d", x + 12, y + 10, 2, 4);
+  rect(ctx, "#8a5f36", x + 1, y + 6, 14, 2); rect(ctx, "#6b4a2b", x + 1, y + 2, 14, 3);
+}
+const LEAF_COL = ["#6fae3a", "#8fc24a", "#d9a441", "#c8702a"];
+const leaves = []; let leafT = 0;
+function leafSources(x0, y0, x1, y1){
+  const out = [[95, 13]];
+  const inView = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  for (const k in S.crops) { const c = S.crops[k]; if (!isBigTree(c)) continue; const id = +k, x = id % W, y = (id / W) | 0; if (inView(x, y)) out.push([x, y]); }
+  for (const pl of G.plots) { if (!pl) continue; for (const k in pl.tiles) { const tl = pl.tiles[k]; if (!isBigTree(tl.c)) continue; const id = +k, x = id % W, y = (id / W) | 0; if (inView(x, y)) out.push([x, y]); } }
+  return out;
+}
+function updateLeaves(t, x0, y0, x1, y1){
+  const dt = Math.min(0.05, Math.max(0, (t - leafT) / 1000)); leafT = t;
+  for (const [tx, ty] of leafSources(x0, y0, x1, y1)) if (Math.random() < 0.03 && leaves.length < 200) leaves.push({ x: tx * T + 3 + Math.random() * 10, y: ty * T - 2, vx: (Math.random() - 0.5) * 4, vy: 5 + Math.random() * 4, t: 0, life: 4 + Math.random() * 2, sw: Math.random() * 6, col: LEAF_COL[(Math.random() * 4) | 0] });
+  for (let i = leaves.length - 1; i >= 0; i--) { const l = leaves[i]; l.t += dt; l.life -= dt; l.x += l.vx * dt; l.y += l.vy * dt; if (l.life <= 0) leaves.splice(i, 1); }
+}
+function drawLeaves(ox, oy){ for (const l of leaves) { const sway = Math.sin(l.t * 3 + l.sw) * 3; rect(ctx, l.col, Math.round(l.x + sway + ox), Math.round(l.y + oy), 2, 2); } }
 function movePlayer(ix, iy, dt){
+  if (sitting) { P.moving = false; P.frame = 0; return; }
   P.moving = ix !== 0 || iy !== 0;
   if (!P.moving) { P.frame = 0; return; }
   if (F.st !== "idle" && F.st !== "mini") { F.st = "idle"; toast("Bạn đã thu cần câu"); }
@@ -885,10 +915,14 @@ function act(){
   const vn = nearVillager(); if (vn) { talkVillager(vn); return; }
   swingT = 0.25;
   const [tx, ty] = targetTile(), id = ty * W + tx, type = get(tx, ty), tool = TOOLS[S.tool];
+  const onWater = tool === "rod" && type === 1;
+  if (sitting && !onWater) { sitting = false; toast("Bạn đứng dậy"); return; }
+  if (!sitting && !onWater && !inHome && nearBench()) { sitBench(); return; }
   if (type === 10) { enterRoom("home"); return; }
   if (type === 8 || type === 11) { enterRoom("shop"); return; }
   if (type === 12) { useGate(); return; }
   if (type === 13) { openShop(); return; }
+  if (type === 15) { openGearShop(); return; }
   if (type === 14) { openCook(); return; }
   if (tx >= 38) { gardenAct(tx, ty); return; }
   let crop = S.crops[id], cropId = id;
@@ -1421,7 +1455,7 @@ function homeAct(){
   if (room === "home" && hget(tx, ty) === 6) { S.day = 0.25; save(); toast("Bạn ngủ một giấc ngon lành. Đã lưu game!"); }
 }
 function enterRoom(r){
-  F.st = "idle"; room = r; NPC = NPCS[r]; inHome = true; S.px = 5 * T + 8; S.py = 7 * T + 12; S.face = "up";
+  sitting = false; F.st = "idle"; room = r; NPC = NPCS[r]; inHome = true; S.px = 5 * T + 8; S.py = 7 * T + 12; S.face = "up";
   toast(r === "shop" ? "Bạn bước vào cửa hàng. Đến gần quầy nói chuyện với chú Tư!" : "Bạn bước vào nhà. Nói chuyện với bà Lan nhé!");
 }
 function exitHome(){ const p = exitPos(); inHome = false; S.px = p.px; S.py = p.py; S.face = "down"; }
@@ -1470,8 +1504,8 @@ const VIL = [
   { id: "mit", name: "Bé Mít", sx: 15, sy: 11, b: [13, 9, 19, 13], sp: 28, look: { shirt: "#f2a31b", pants: "#3d7be0", hair: "#2a1a10", kid: 1, hat: "cap", cap: "#e8404f" } },
   { id: "buu", name: "Anh Bưu", sx: 14, sy: 8, b: [10, 8, 22, 9], sp: 20, look: { shirt: "#2f8f83", pants: "#2d4a8a", hair: "#3b2a1c", hat: "cap", cap: "#2f8f83" } },
   { id: "mer", name: "Thương nhân", sx: 20, sy: 11, b: [20, 11, 21, 12], sp: 0, win: [10 / 24, 16 / 24], look: { shirt: "#6a3fa0", pants: "#3a2a5a", hair: "#2a1a10", beard: "#9a9aa8", hat: "cap", cap: "#f4c95d" } },
-  { id: "mer2", name: "Thương nhân", sx: 44, sy: 12, b: [43, 12, 46, 13], sp: 0, win: [10 / 24, 16 / 24], online: true, look: { shirt: "#6a3fa0", pants: "#3a2a5a", hair: "#2a1a10", beard: "#9a9aa8", hat: "cap", cap: "#f4c95d" } },
-  { id: "nong", name: "Bác Nông", sx: 91, sy: 14, b: [87, 11, 92, 15], sp: 10, online: true, noSleep: true, look: { shirt: "#5d8a3a", pants: "#2d4a8a", hair: "#3b2a1c", beard: "#3b2a1c", hat: "straw" } },
+  { id: "mer2", name: "Thương nhân", sx: 93, sy: 18, b: [91, 17, 94, 19], sp: 0, win: [10 / 24, 16 / 24], online: true, look: { shirt: "#6a3fa0", pants: "#3a2a5a", hair: "#2a1a10", beard: "#9a9aa8", hat: "cap", cap: "#f4c95d" } },
+  { id: "nong", name: "Bác Nông", sx: 93, sy: 13, b: [91, 11, 94, 14], sp: 10, online: true, noSleep: true, look: { shirt: "#5d8a3a", pants: "#2d4a8a", hair: "#3b2a1c", beard: "#3b2a1c", hat: "straw" } },
   { id: "ba", name: "Bác Ba", sx: 29, sy: 8, b: [26, 7, 32, 9], sp: 8, look: { shirt: "#4f7a5a", pants: "#3a3a3a", hair: "#8a8a94", beard: "#c8c8d0", hat: "straw" } },
   { id: "tam", name: "Chị Tâm", sx: 34, sy: 8, b: [32, 7, 37, 9], sp: 10, look: { shirt: "#d46a8a", pants: "#4a3a6a", hair: "#2a1a10", long: 1, hat: "flower" } }
 ];
@@ -1592,7 +1626,7 @@ function talkVillager(n){
     if (vtipI % 2 === 0) say(lines); else say([VTIPS[n.id][vtipI++ % VTIPS[n.id].length]]);
     vtipI++; return;
   }
-  if (n.id === "mer" || n.id === "mer2") { say(["Chào " + nm + "! Ta là thương nhân rong, mỗi ngày chỉ ghé làng từ 10:00 đến 16:00.", "Ta bán dụng cụ tốt và cả thú cưng. Xem thử nhé!"], openMShop); return; }
+  if (n.id === "mer" || n.id === "mer2") { say(["Chào " + nm + "! Ta là thương nhân rong, mỗi ngày chỉ ghé làng từ 10:00 đến 16:00.", "Ta bán thú cưng và thức ăn cho thú. Gear thì ghé shop đối diện quầy hạt giống nhé!"], openMShop); return; }
   if (n.id === "bay") {
     if (st === 0) say(["Chà, có người mới đến à? Ông là Bảy, câu cá ở đây ba chục năm rồi.", "Cháu đứng gần mặt nước, hướng về hồ rồi bấm A. Cá cắn thì bấm lại thật nhanh.", "Câu được 2 con cá chép mang cho ông, ông trả 120 xu."], () => { q.bay = 1; });
     else if (st === 1) inv.f_chep >= 2 ? say(["Cá chép béo thật! Đây, 120 xu của cháu."], pay(0, "f_chep", 2, 120, 2, "Nhận 120 xu")) : say(["Cháu mới có " + inv.f_chep + " con cá chép. Cần đủ 2 con nhé."]);
@@ -1625,11 +1659,13 @@ const MERCH = [
   { id: "cat", n: "Mèo con", d: "thú cưng", p: 250, k: "pet", pn: "Mèo" },
   { id: "chick", n: "Gà con", d: "thú cưng", p: 150, k: "pet", pn: "Gà" }
 ];
-function openMShop(){ overlay = true; $("mshop").hidden = false; renderMShop(); }
+let MSHOP_MODE = "mer";
+function openMShop(){ MSHOP_MODE = "mer"; overlay = true; $("mshopTitle").textContent = "Thương nhân"; $("mshop").hidden = false; renderMShop(); }
+function openGearShop(){ MSHOP_MODE = "gear"; overlay = true; $("mshopTitle").textContent = "Shop gear"; $("mshop").hidden = false; renderMShop(); }
 function closeMShop(){ overlay = false; $("mshop").hidden = true; }
 function renderMShop(){
   $("mshopCoins").textContent = S.coins; const box = $("mList"); box.innerHTML = "";
-  MERCH.forEach(m => {
+  MERCH.filter(m => MSHOP_MODE === "gear" ? (m.k === "up" || m.k === "spr") : (m.k === "food" || m.k === "pet")).forEach(m => {
     const row = document.createElement("div"); row.className = "row"; const sp = document.createElement("span");
     sp.textContent = m.n + " (" + m.d + ")"; row.appendChild(sp);
     const own = m.k === "up" ? S.up[m.id] : m.k === "spr" ? (S.up.spr || 0) >= m.lv : (m.k === "pet" && S.pet);
@@ -2358,7 +2394,11 @@ function render(t){
       if (tl.c) { if (isBigTree(tl.c)) bigTrees.push({ y: y * T + 12, d: () => { drawCrop(tl.c, px, py); cropKgLabel(tl.c, x, y, px, py); } }); else { drawCrop(tl.c, px, py); cropKgLabel(tl.c, x, y, px, py); } }
     }
   }
+  updateLeaves(t, x0, y0, x1, y1);
+  drawBench(-camX, -camY);
+  drawLeaves(-camX, -camY);
   { const cx = 93 * T + 8 - camX, cy = 15 * T - 6 - camY; if (cx > -80 && cx < cw + 80 && cy > -30 && cy < ch + 30) label("Quầy hạt giống", cx, cy, "#f4e7b0"); }
+  { const cx = 93 * T + 8 - camX, cy = 17 * T + 22 - camY; if (cx > -80 && cx < cw + 80 && cy > -30 && cy < ch + 30) label("Shop gear", cx, cy, "#8be0ff"); }
   for (const hs of [[27, 5, "Nhà bác Ba"], [33, 4, "Nhà chị Tâm"]]) {
     const cx = (hs[0] * T + hs[1] * T / 2) - camX, cy = (3 * T) - 6 - camY;
     if (cx < -80 || cx > cw + 80 || cy < -30 || cy > ch + 30) continue;
