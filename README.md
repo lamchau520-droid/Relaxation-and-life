@@ -34,10 +34,11 @@ Mã mở khóa chỉ kiểm tra trên client, không an toàn tuyệt đối. Kh
 ## Chọn nhạc
 - Bấm nút **♪ Nhạc** để mở bảng chọn nhạc, chia thành 4 nhóm:
   1. **Nhạc chill**: Bài 1 (`music.mp3`), Bài 2 Rough Days - Rj Pasin (`music2.mp3`, lấy từ video), hoặc phát cả hai lần lượt.
-  2. **Nhạc cháy**: chưa có bài.
+  2. **Nhạc cháy**: Bài 1 (`music8.mp3`), lấy từ video bạn gửi.
   3. **Nhạc chỉ nên nghe một mình**: Bài 1 (`music3.mp3`, nhạc tải từ TikTok).
-  4. **Nhạc trung**: chưa có bài.
-- Muốn thêm bài vào nhóm: thêm file mp3 vào `public/`, rồi thêm một dòng trong `MUSIC` của `index.html` với `g` là số nhóm (1 đến 4).
+  4. **Nhạc trung**: Bài 1 (`music4.mp3`), Bài 2 (`music5.mp3`) và Bài 3 (`music6.mp3`), đều lấy từ video bạn gửi.
+- Muốn thêm bài vào nhóm: thêm file mp3 vào `public/`, rồi thêm một dòng trong `MUSIC` của `index.html` với `g` là số nhóm (1 đến 5).
+- Nhóm 5 là **Nhạc hay**, có Bài 1 (`music7.mp3`) lấy từ video bạn gửi.
 - Có thể **Tải nhạc của bạn** (mp3, ogg, wav, m4a, tối đa 40 MB, lưu trong trình duyệt).
 - Có thanh âm lượng kèm nút - và + (mỗi lần 10%), và nút bật/tắt. Lựa chọn được nhớ cho lần sau.
 
@@ -151,3 +152,10 @@ Mã mở khóa chỉ kiểm tra trên client, không an toàn tuyệt đối. Kh
 - Lệnh `/taolagay` không còn mở quyền admin nữa.
 - Trên Render, đặt biến **ADMIN_PASS** bằng đúng chuỗi mã bí mật của bạn. Vào game, mở chat khu online và gõ chuỗi mã (có dấu `/` ở đầu). Chuỗi mã không hiện lên chat.
 - Hoặc gõ `/admin` nếu tài khoản của bạn nằm trong biến ADMIN_NAMES.
+
+## Khu giải trí (chú Ba Vui)
+- Chú **Ba Vui** đứng ở bờ hồ, gần chỗ câu cá. Đứng gần và bấm A để mở khu giải trí.
+- **Chọi lon đấu Boss:** 5 lượt. Bấm Ném khi thanh sức mạnh gần giữa. Thắng nhận 500 xu, hòa nhận 100 xu.
+- **Chọc chó:** bấm CHẠY liên tục để chạy, bấm NHẢY để qua hàng rào. Đi đủ 300m thắng nhận 5000 xu. Bị chó cắn thì đi chích dại mất 1000 xu.
+- **Bầu cua:** chọn một hình, đặt 100 xu, lắc 3 xúc xắc. Mỗi xúc xắc trúng được thêm 100 xu.
+- Chưa có: đấu với người chơi khác, và các trò dân gian khác.
