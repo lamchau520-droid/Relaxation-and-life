@@ -228,6 +228,9 @@ input[type=range]{padding:0;box-shadow:none;background:transparent;accent-color:
       <div class="row"><span id="gCount" style="opacity:.7"></span><div><button id="gSkip">Bỏ qua hướng dẫn</button> <button id="gNext">Tiếp</button></div></div>
     </div>
   </section>
+  <section id="funP" class="screen" hidden>
+    <div class="card" id="funCard"></div>
+  </section>
   <section id="musP" class="screen" hidden>
     <div class="card">
       <div class="shead"><h2>Nhạc nền</h2><button id="musX">Đóng</button></div>
@@ -958,7 +961,7 @@ function act(){
   if (fishAction()) return;
   if (inHome) { homeAct(); return; }
   { const [dx, dy] = targetTile(); if (get(dx, dy) === 10) { enterRoom("home"); return; } }
-  const vn = nearVillager(); if (vn) { talkVillager(vn); return; }
+  const vn = nearVillager(); if (vn) { if (vn.id === "vui") { openFun(); return; } talkVillager(vn); return; }
   swingT = 0.25;
   const [tx, ty] = targetTile(), id = ty * W + tx, type = get(tx, ty), tool = TOOLS[S.tool];
   const onWater = tool === "rod" && type === 1;
@@ -1052,13 +1055,19 @@ const MUSIC = [
   { id: "file", g: 1, n: "Bài 1: Nhạc nền gốc", d: "Bài nhạc đi kèm game", src: "music.mp3" },
   { id: "song2", g: 1, n: "Bài 2: Rough Days - Rj Pasin", d: "Lấy từ video bạn gửi", src: "music2.mp3" },
   { id: "solo1", g: 3, n: "Bài 1: Nhạc nghe một mình", d: "Nhạc tải từ TikTok", src: "music3.mp3" },
+  { id: "mid1", g: 4, n: "Bài 1: Nhạc trung", d: "Nhạc từ video bạn gửi", src: "music4.mp3" },
+  { id: "mid2", g: 4, n: "Bài 2: Nhạc trung", d: "Nhạc từ video bạn gửi", src: "music5.mp3" },
+  { id: "mid3", g: 4, n: "Bài 3: Nhạc trung", d: "Nhạc từ video bạn gửi", src: "music6.mp3" },
+  { id: "hay1", g: 5, n: "Bài 1: Nhạc hay", d: "Nhạc từ video bạn gửi", src: "music7.mp3" },
+  { id: "hot1", g: 2, n: "Bài 1: Nhạc cháy", d: "Nhạc từ video bạn gửi", src: "music8.mp3" },
   { id: "both", g: 1, n: "Phát cả 2 bài lần lượt", d: "Hết bài này tự sang bài kia", list: ["music.mp3", "music2.mp3"] }
 ];
 const GROUPS = [
   { g: 1, t: "1. Nhạc chill" },
   { g: 2, t: "2. Nhạc cháy" },
   { g: 3, t: "3. Nhạc chỉ nên nghe một mình" },
-  { g: 4, t: "4. Nhạc trung" }
+  { g: 4, t: "4. Nhạc trung" },
+  { g: 5, t: "5. Nhạc hay" }
 ];
 const MUS = { on: localStorage.getItem("vc_music") !== "off", id: localStorage.getItem("vc_music_track") || "file", idx: 0, vol: +(localStorage.getItem("vc_music_vol") || 35) / 100, user: null, cur: null };
 if (!MUSIC.some(m => m.id === MUS.id) && MUS.id !== "user") MUS.id = "file";
@@ -1134,6 +1143,107 @@ $("helpBtn").onclick = () => openGuide(0);
 $("gX").onclick = () => closeGuide(false);
 $("gSkip").onclick = () => closeGuide(true);
 $("gNext").onclick = () => { if (guideI >= GUIDE.length - 1) closeGuide(true); else { guideI++; renderGuide(); } };
+/* ===== Khu giải trí của chú Ba Vui: chọi lon, chọc chó, bầu cua ===== */
+let funStop = null;
+const funCard = () => $("funCard");
+function openFun(){ overlay = true; $("funP").hidden = false; funMenu(); }
+function closeFun(){ if (funStop) { funStop(); funStop = null; } overlay = false; $("funP").hidden = true; }
+function funEnd(){ if (funStop) { funStop(); funStop = null; } }
+function funMenu(){
+  funEnd();
+  funCard().innerHTML = '<div class="shead"><h2>Khu giải trí</h2><button id="funX">Đóng</button></div>' +
+    '<p>Chú Ba Vui: "Chơi trò nào cháu? Cháu đang có ' + S.coins + ' xu."</p>' +
+    '<div class="crow"><button id="fg1">Chọi lon (đấu Boss)</button><button id="fg2">Chọc chó</button><button id="fg3">Bầu cua</button></div>';
+  $("funX").onclick = closeFun; $("fg1").onclick = funCan; $("fg2").onclick = funDog; $("fg3").onclick = funBau;
+}
+/* Chọi lon: 5 lượt, thanh sức mạnh chạy qua lại, bấm Ném khi gần 70% thì trúng nhiều lon */
+function funCan(){
+  let p = 0, b = 0, round = 0, power = 0, dir = 1, done = false;
+  const knock = a => Math.round(a * 2);
+  const acc = v => Math.max(0, 1 - Math.abs(v - 0.7) / 0.3);
+  function paint(){
+    funCard().innerHTML = '<div class="shead"><h2>Chọi lon đấu Boss</h2><button id="funBack">Về</button></div>' +
+      '<p>Boss: ' + b + ' lon đổ · Bạn: ' + p + ' lon đổ · Lượt ' + Math.min(round + 1, 5) + '/5</p>' +
+      '<div style="height:18px;background:#ddd;border:2px solid #333;position:relative;margin:8px 0"><div id="pw" style="position:absolute;top:0;bottom:0;left:' + (power * 100) + '%;width:6px;background:#e8404f"></div></div>' +
+      '<p style="font-size:13px">Bấm Ném khi thanh đỏ gần giữa (khoảng 70%) để đổ nhiều lon nhất.</p>' +
+      '<div class="crow"><button id="funThrow">Ném</button></div>';
+    $("funBack").onclick = funMenu; $("funThrow").onclick = throwNow;
+  }
+  const iv = setInterval(() => { power += dir * 0.03; if (power >= 1 || power <= 0) { power = Math.max(0, Math.min(1, power)); dir = -dir; } const pw = $("pw"); if (pw) pw.style.left = (power * 100) + "%"; }, 30);
+  funStop = () => clearInterval(iv);
+  function throwNow(){
+    if (done) return;
+    p += knock(acc(power)); b += knock(0.2 + Math.random() * 0.8); round++;
+    if (round >= 5) {
+      done = true; funEnd();
+      const r = p > b ? (S.coins += 500, "Bạn thắng! Nhận 500 xu.") : p === b ? (S.coins += 100, "Hòa. Nhận 100 xu.") : "Boss thắng. Chúc may mắn lần sau.";
+      refreshHud();
+      funCard().innerHTML = '<div class="shead"><h2>Kết thúc</h2><button id="funBack">Về</button></div><p>Bạn ' + p + ' · Boss ' + b + '. ' + r + '</p><div class="crow"><button id="funAgain">Chơi lại</button></div>';
+      $("funBack").onclick = funMenu; $("funAgain").onclick = funCan;
+      return;
+    }
+    paint();
+  }
+  paint();
+}
+/* Chọc chó: bấm CHẠY liên tục để chạy, bấm NHẢY để qua hàng rào. Thắng đi 300m nhận 5000 xu. Thua bị chó cắn, đi chích dại 1000 xu */
+function funDog(){
+  let dist = 0, speed = 0, y = 0, vy = 0, obs = [], nextObs = 60, over = false;
+  const GOAL = 300, DOG_X = 40, GROUND = 90;
+  funCard().innerHTML = '<div class="shead"><h2>Chọc chó</h2><button id="funBack">Về</button></div>' +
+    '<canvas id="dogC" width="300" height="110" style="width:100%;background:#cfe8b8;border:2px solid #333"></canvas>' +
+    '<p id="dogMsg" style="font-size:14px;margin:6px 0">Bấm CHẠY liên tục để chạy, bấm NHẢY để qua hàng rào. Đi đủ 300m để thắng.</p>' +
+    '<div class="crow"><button id="dogRun">CHẠY</button><button id="dogJump">NHẢY</button></div>';
+  $("funBack").onclick = funMenu;
+  const cv = $("dogC").getContext("2d");
+  $("dogRun").onclick = () => { if (!over) speed = Math.min(4, speed + 0.8); };
+  $("dogJump").onclick = () => { if (!over && y === 0) vy = 6; };
+  const say = t => { const e = $("dogMsg"); if (e) e.textContent = t; };
+  function draw(){
+    cv.fillStyle = "#cfe8b8"; cv.fillRect(0, 0, 300, 110);
+    cv.fillStyle = "#8a6a3a"; cv.fillRect(0, GROUND, 300, 20);
+    for (const o of obs) { const x = DOG_X + (o - dist); if (x > -10 && x < 310) { cv.fillStyle = "#6b4423"; cv.fillRect(x, GROUND - 18, 6, 18); cv.fillRect(x - 4, GROUND - 12, 14, 3); } }
+    const dy = GROUND - 14 - y; cv.fillStyle = "#b5722a"; cv.fillRect(DOG_X, dy, 18, 12); cv.fillRect(DOG_X + 14, dy - 6, 8, 8); cv.fillStyle = "#2a1a10"; cv.fillRect(DOG_X + 4, dy + 12, 4, 4); cv.fillRect(DOG_X + 12, dy + 12, 4, 4);
+    cv.fillStyle = "#222"; cv.font = "12px sans-serif"; cv.fillText(Math.floor(dist) + " / " + GOAL + " m", 6, 14);
+  }
+  function end(win){
+    over = true; funEnd();
+    if (win) { S.coins += 5000; say("Bạn đã chạy thoát! Nhận 5000 xu."); }
+    else { const pay = Math.min(S.coins, 1000); S.coins -= pay; say("Chó cắn! Đi chích dại mất " + pay + " xu."); }
+    refreshHud();
+    funCard().insertAdjacentHTML("beforeend", '<div class="crow"><button id="dogAgain">Chơi lại</button></div>');
+    $("dogAgain").onclick = funDog;
+  }
+  const iv = setInterval(() => {
+    if (over) return;
+    speed = Math.max(0, speed - 0.05);
+    dist += speed * 0.5;
+    if (vy !== 0 || y > 0) { y += vy; vy -= 0.5; if (y <= 0) { y = 0; vy = 0; } }
+    while (dist + 150 > nextObs) { obs.push(nextObs); nextObs += 60 + Math.random() * 80; }
+    for (const o of obs) if (Math.abs(o - dist) < 6 && y < 16) { end(false); break; }
+    if (!over && dist >= GOAL) end(true);
+    if (!over) draw(); else draw();
+  }, 30);
+  funStop = () => clearInterval(iv);
+  draw();
+}
+/* Bầu cua: chọn một hình, đặt 100 xu, lắc 3 xúc xắc. Mỗi lần trúng được thêm 100 xu */
+function funBau(){
+  const SYM = ["Bầu", "Cua", "Tôm", "Cá", "Gà", "Nai"];
+  funCard().innerHTML = '<div class="shead"><h2>Bầu cua</h2><button id="funBack">Về</button></div>' +
+    '<p>Chọn một hình, đặt 100 xu, lắc 3 xúc xắc. Mỗi xúc xắc ra đúng hình bạn chọn thì được thêm 100 xu.</p>' +
+    '<div class="crow">' + SYM.map((s, i) => '<button id="bc' + i + '">' + s + '</button>').join("") + '</div><p id="bcRes"></p>';
+  $("funBack").onclick = funMenu;
+  SYM.forEach((s, i) => { $("bc" + i).onclick = () => {
+    if (S.coins < 100) return toast("Không đủ xu (cần 100)");
+    S.coins -= 100;
+    const d = [0, 0, 0].map(() => Math.floor(Math.random() * 6));
+    const hit = d.filter(x => x === i).length;
+    if (hit) S.coins += 100 * (hit + 1);
+    refreshHud();
+    $("bcRes").textContent = "Lắc ra: " + d.map(x => SYM[x]).join(", ") + (hit ? ". Trúng " + hit + " lần, thắng " + (100 * hit) + " xu." : ". Không trúng, mất 100 xu.");
+  }; });
+}
 $("musBtn").onclick = () => { if (!$("musP").hidden) closeMus(); else openMus(); };
 $("musX").onclick = closeMus;
 $("musToggle").onclick = () => { MUS.on = !MUS.on; saveMusic(); applyMusic(); renderMus(); };
@@ -1577,6 +1687,7 @@ const VIL = [
   { id: "buu", name: "Anh Bưu", sx: 14, sy: 8, b: [10, 8, 22, 9], sp: 20, look: { shirt: "#2f8f83", pants: "#2d4a8a", hair: "#3b2a1c", hat: "cap", cap: "#2f8f83" } },
   { id: "mer", name: "Thương nhân", sx: 20, sy: 11, b: [20, 11, 21, 12], sp: 0, win: [10 / 24, 16 / 24], look: { shirt: "#6a3fa0", pants: "#3a2a5a", hair: "#2a1a10", beard: "#9a9aa8", hat: "cap", cap: "#f4c95d" } },
   { id: "mer2", name: "Thương nhân", sx: 93, sy: 18, b: [91, 17, 94, 19], sp: 0, win: [10 / 24, 16 / 24], online: true, look: { shirt: "#6a3fa0", pants: "#3a2a5a", hair: "#2a1a10", beard: "#9a9aa8", hat: "cap", cap: "#f4c95d" } },
+  { id: "vui", name: "Chú Ba Vui", sx: 95, sy: 21, b: [94, 20, 96, 22], sp: 0, online: true, look: { shirt: "#e8404f", pants: "#2a2a2a", hair: "#2a1a10", beard: "#c8c8d0", hat: "cap", cap: "#f4c95d" } },
   { id: "nong", name: "Bác Nông", sx: 93, sy: 13, b: [91, 11, 94, 14], sp: 10, online: true, noSleep: true, look: { shirt: "#5d8a3a", pants: "#2d4a8a", hair: "#3b2a1c", beard: "#3b2a1c", hat: "straw" } },
   { id: "ba", name: "Bác Ba", sx: 29, sy: 8, b: [26, 7, 32, 9], sp: 8, look: { shirt: "#4f7a5a", pants: "#3a3a3a", hair: "#8a8a94", beard: "#c8c8d0", hat: "straw" } },
   { id: "tam", name: "Chị Tâm", sx: 34, sy: 8, b: [32, 7, 37, 9], sp: 10, look: { shirt: "#d46a8a", pants: "#4a3a6a", hair: "#2a1a10", long: 1, hat: "flower" } }
@@ -1591,7 +1702,7 @@ function spawnNpc(n){
   }
   if (best) { n.x = best[0]; n.y = best[1]; }
 }
-for (let i = VIL.length - 1; i >= 0; i--) if (VIL[i].id !== "mer2" && VIL[i].id !== "nong") VIL.splice(i, 1); // chỉ còn thương nhân và bác nông dân ở khu online
+for (let i = VIL.length - 1; i >= 0; i--) if (VIL[i].id !== "mer2" && VIL[i].id !== "nong" && VIL[i].id !== "vui") VIL.splice(i, 1); // chỉ còn thương nhân và bác nông dân ở khu online
 VIL.forEach(n => { n.dir = "down"; n.fr = 0; n.ft = 0; n.mode = "idle"; n.t = Math.random() * 2; n.vx = n.vy = 0; n.x = n.y = 0; n.on = false; });
 function updateVillagers(dt){
   const sl = asleep();
