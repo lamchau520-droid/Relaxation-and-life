@@ -155,7 +155,9 @@ Mã mở khóa chỉ kiểm tra trên client, không an toàn tuyệt đối. Kh
 
 ## Khu giải trí (chú Ba Vui)
 - Chú **Ba Vui** đứng ở bờ hồ, gần chỗ câu cá. Đứng gần và bấm A để mở khu giải trí.
-- **Chọi lon đấu Boss:** 5 lượt. Bấm Ném khi thanh sức mạnh gần giữa. Thắng nhận 500 xu, hòa nhận 100 xu.
-- **Chọc chó:** bấm CHẠY liên tục để chạy, bấm NHẢY để qua hàng rào. Đi đủ 300m thắng nhận 5000 xu. Bị chó cắn thì đi chích dại mất 1000 xu.
+- **Chọi lon đấu Boss:** nhân vật đứng sau vạch, cầm dép giơ lên. Đường ngắm chạy qua lại nhưng không hiện ra. Bấm NÉM DÉP khi cảm thấy trúng tâm chồng lon.
+  - Nếu ném hụt, người canh cầm dép chạy đi. Giữ nút ĐUỔI để bắt lại trong khoảng 14 giây. Bắt được thì lấy lại dép và ném tiếp. Để người canh chạy thoát thì mất lượt.
+  - Boss ném luân phiên, mỗi bên 5 lượt. Ai đổ được nhiều lon hơn thì thắng: thắng nhận 500 xu, hòa nhận 100 xu.
+- **Chọc chó:** nhân vật đi ngang khu vườn bằng nút Đi. Tới gần con chó thì bấm CHỌC CHÓ, chó đuổi theo. Bấm CHẠY liên tục để chạy, bấm NHẢY qua hàng rào và hòn đá. Chạy tới cờ đích thắng nhận 5000 xu. Bị chó bắt kịp thì đi chích dại mất 1000 xu.
 - **Bầu cua:** chọn một hình, đặt 100 xu, lắc 3 xúc xắc. Mỗi xúc xắc trúng được thêm 100 xu.
 - Chưa có: đấu với người chơi khác, và các trò dân gian khác.
