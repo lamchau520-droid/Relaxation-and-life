@@ -1156,76 +1156,308 @@ function funMenu(){
     '<div class="crow"><button id="fg1">Chọi lon (đấu Boss)</button><button id="fg2">Chọc chó</button><button id="fg3">Bầu cua</button></div>';
   $("funX").onclick = closeFun; $("fg1").onclick = funCan; $("fg2").onclick = funDog; $("fg3").onclick = funBau;
 }
-/* Chọi lon: 5 lượt, thanh sức mạnh chạy qua lại, bấm Ném khi gần 70% thì trúng nhiều lon */
+/* Chọi lon: người chơi và Boss luân phiên ném dép vào cùng một chồng 10 lon. Đường ngắm chạy qua lại nhưng không hiện ra.
+   Nếu bạn ném hụt, người canh cầm dép chạy đi: bấm và giữ ĐUỔI để bắt lại trong thời gian giới hạn. Bắt được thì lấy lại dép và ném tiếp,
+   để người canh chạy thoát thì mất lượt. Sau 5 lượt mỗi bên, ai đổ được nhiều lon hơn thì thắng. Thắng nhận 500 xu, hòa nhận 100 xu. */
 function funCan(){
-  let p = 0, b = 0, round = 0, power = 0, dir = 1, done = false;
-  const knock = a => Math.round(a * 2);
-  const acc = v => Math.max(0, 1 - Math.abs(v - 0.7) / 0.3);
-  function paint(){
-    funCard().innerHTML = '<div class="shead"><h2>Chọi lon đấu Boss</h2><button id="funBack">Về</button></div>' +
-      '<p>Boss: ' + b + ' lon đổ · Bạn: ' + p + ' lon đổ · Lượt ' + Math.min(round + 1, 5) + '/5</p>' +
-      '<div style="height:18px;background:#ddd;border:2px solid #333;position:relative;margin:8px 0"><div id="pw" style="position:absolute;top:0;bottom:0;left:' + (power * 100) + '%;width:6px;background:#e8404f"></div></div>' +
-      '<p style="font-size:13px">Bấm Ném khi thanh đỏ gần giữa (khoảng 70%) để đổ nhiều lon nhất.</p>' +
-      '<div class="crow"><button id="funThrow">Ném</button></div>';
-    $("funBack").onclick = funMenu; $("funThrow").onclick = throwNow;
-  }
-  const iv = setInterval(() => { power += dir * 0.03; if (power >= 1 || power <= 0) { power = Math.max(0, Math.min(1, power)); dir = -dir; } const pw = $("pw"); if (pw) pw.style.left = (power * 100) + "%"; }, 30);
-  funStop = () => clearInterval(iv);
-  function throwNow(){
-    if (done) return;
-    p += knock(acc(power)); b += knock(0.2 + Math.random() * 0.8); round++;
-    if (round >= 5) {
-      done = true; funEnd();
-      const r = p > b ? (S.coins += 500, "Bạn thắng! Nhận 500 xu.") : p === b ? (S.coins += 100, "Hòa. Nhận 100 xu.") : "Boss thắng. Chúc may mắn lần sau.";
-      refreshHud();
-      funCard().innerHTML = '<div class="shead"><h2>Kết thúc</h2><button id="funBack">Về</button></div><p>Bạn ' + p + ' · Boss ' + b + '. ' + r + '</p><div class="crow"><button id="funAgain">Chơi lại</button></div>';
-      $("funBack").onclick = funMenu; $("funAgain").onclick = funCan;
+  const W = 320, H = 180, GROUND = 150, LINE_X = 56, CX = 225, LANDING_HALF = 26, CHASE_LIMIT = 420;
+  let round = 0, aim = 0, aimDir = 1, turn = "p", fly = null, wait = 18, over = false, t = 0;
+  let cansLeft = 10, pK = 0, bK = 0, msg = "Đứng sau vạch, canh lúc đường ngắm ở giữa rồi bấm NÉM DÉP.";
+  let chase = null, holdRun = false, btnKey = "";
+  const GUARD_START = 170;
+  const cansPos = [];
+  for (let row = 0; row < 4; row++) { const n = 4 - row; for (let i = 0; i < n; i++) cansPos.push({ x: CX + (i - (n - 1) / 2) * 12, y: GROUND - 3 - row * 11 }); }
+  funCard().innerHTML = '<div class="shead"><h2>Chọi lon đấu Boss</h2><button id="funBack">Về</button></div>' +
+    '<canvas id="canC" width="320" height="180" style="width:100%;border:2px solid #333;border-radius:6px"></canvas>' +
+    '<p id="canMsg" style="font-size:14px;margin:6px 0"></p><div class="crow" id="canBtns"></div>';
+  $("funBack").onclick = funMenu;
+  const g = $("canC").getContext("2d");
+
+  function knockFrom(d){ d = Math.abs(d); return d <= 6 ? 3 : d <= 14 ? 2 : d <= 24 ? 1 : 0; }
+  function setBtns(){
+    holdRun = false;
+    const b = $("canBtns"); b.innerHTML = "";
+    const mk = (label, fn, enabled) => { const x = document.createElement("button"); x.textContent = label; x.disabled = !enabled; x.style.cssText = "min-width:140px;padding:10px 14px;font-size:17px"; x.onclick = fn; b.appendChild(x); return x; };
+    if (over) { mk("Chơi lại", funCan, true); mk("Về", funMenu, true); return; }
+    if (chase) {
+      const r = mk("Giữ để ĐUỔI", () => {}, true);
+      r.onpointerdown = () => holdRun = true;
+      r.onpointerup = r.onpointerleave = r.onpointercancel = () => holdRun = false;
       return;
     }
-    paint();
+    mk(turn === "p" && !fly && wait === 0 ? "NÉM DÉP" : "Đợi lượt...", throwPlayer, turn === "p" && !fly && wait === 0);
   }
+  function sync(){
+    const k = (over ? "o" : chase ? "c" : "n") + "|" + turn + "|" + (!!fly) + "|" + (wait === 0);
+    if (k !== btnKey) { btnKey = k; setBtns(); }
+  }
+  function endGame(){
+    over = true; fly = null; chase = null; funEnd();
+    let r;
+    if (pK > bK) { S.coins += 500; r = "Bạn thắng! Nhận 500 xu."; }
+    else if (pK === bK) { S.coins += 100; r = "Hòa. Nhận 100 xu."; }
+    else r = "Boss thắng. Chúc may mắn lần sau.";
+    refreshHud();
+    msg = "Kết thúc: bạn " + pK + " lon, Boss " + bK + " lon. " + r;
+    $("canMsg").textContent = msg; sync();
+  }
+  function startChase(){
+    chase = { gx: GUARD_START, gdir: 1, px: LINE_X - 12, t: 0 };
+    msg = "Hụt rồi! Người canh cầm dép chạy đi. Giữ ĐUỔI để bắt lại!";
+  }
+  function resolve(k, by){
+    cansLeft = Math.max(0, cansLeft - k);
+    if (by === "p") {
+      pK += k;
+      if (k === 0 && cansLeft > 0) { startChase(); sync(); return; }
+      msg = "Trúng " + k + " lon!"; turn = "b"; wait = 18;
+    } else {
+      bK += k; msg = k ? "Boss đổ " + k + " lon!" : "Boss ném hụt."; round++; turn = "p"; wait = 18;
+    }
+    if (cansLeft === 0 || round >= 5) { endGame(); return; }
+    sync();
+  }
+  function throwPlayer(){
+    if (turn !== "p" || fly || wait > 0 || over || chase) return;
+    const landing = CX - LANDING_HALF + aim * LANDING_HALF * 2;
+    fly = { by: "p", from: LINE_X + 14, to: landing, t: 0, k: knockFrom(landing - CX) };
+    sync();
+  }
+  function bossThrow(){
+    const landing = CX + (Math.random() * 2 - 1) * LANDING_HALF;
+    fly = { by: "b", from: 290, to: landing, t: 0, k: knockFrom(landing - CX) };
+  }
+  function stepChase(){
+    chase.t++;
+    if (chase.t % 40 === 0 && Math.random() < 0.4) chase.gdir = -chase.gdir;
+    chase.gx = Math.max(LINE_X + 12, Math.min(W - 14, chase.gx + chase.gdir * 2.1));
+    if (holdRun) { const d = chase.gx - chase.px; chase.px += Math.sign(d) * Math.min(3.1, Math.abs(d)); }
+    if (Math.abs(chase.gx - chase.px) < 14) {
+      chase = null; msg = "Bắt được người canh! Lấy lại dép, ném tiếp đi.";
+      wait = 18; sync(); return;
+    }
+    if (chase.t > CHASE_LIMIT) {
+      chase = null; msg = "Người canh chạy thoát với dép! Mất lượt.";
+      turn = "b"; wait = 18; sync(); return;
+    }
+  }
+  function step(){
+    if (over) return;
+    t++;
+    if (chase) { stepChase(); return; }
+    if (fly) {
+      fly.t += 0.07;
+      if (fly.t >= 1) { const f = fly; fly = null; resolve(f.k, f.by); }
+      return;
+    }
+    if (wait > 0) {
+      wait--;
+      if (wait === 0) { if (turn === "b") bossThrow(); sync(); }
+      return;
+    }
+    if (turn === "p") { aim += aimDir * 0.025; if (aim >= 1 || aim <= 0) { aim = Math.max(0, Math.min(1, aim)); aimDir = -aimDir; } }
+  }
+
+  /* ---- vẽ ---- */
+  function drawYard(){
+    const sky = g.createLinearGradient(0, 0, 0, GROUND); sky.addColorStop(0, "#9ad4f5"); sky.addColorStop(1, "#e9f8ff");
+    g.fillStyle = sky; g.fillRect(0, 0, W, GROUND);
+    g.fillStyle = "#a88a5a"; for (let x = 0; x < W; x += 30) g.fillRect(x, GROUND - 26, 16, 26);
+    g.fillStyle = "#7a5230"; for (let x = 0; x < W; x += 30) g.fillRect(x, GROUND - 26, 3, 26);
+    const gr = g.createLinearGradient(0, GROUND, 0, H); gr.addColorStop(0, "#c9a36b"); gr.addColorStop(1, "#9c7a48");
+    g.fillStyle = gr; g.fillRect(0, GROUND, W, H - GROUND);
+    g.fillStyle = "#fff"; g.fillRect(LINE_X, GROUND + 4, 3, H - GROUND - 4);
+  }
+  function drawCans(){
+    for (const c of cansPos.slice(0, cansLeft)) {
+      g.fillStyle = "rgba(0,0,0,.2)"; g.beginPath(); g.ellipse(c.x + 1, c.y + 1, 5, 2, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#c9ced6"; g.fillRect(c.x - 4, c.y - 9, 8, 10);
+      g.fillStyle = "#e8404f"; g.fillRect(c.x - 4, c.y - 6, 8, 3);
+      g.fillStyle = "#eef1f5"; g.beginPath(); g.ellipse(c.x, c.y - 9, 4, 1.8, 0, 0, Math.PI * 2); g.fill();
+    }
+  }
+  function drawSandal(x, y, tilt){
+    g.save(); g.translate(x, y); g.rotate(tilt);
+    g.fillStyle = "#8a5a2a"; g.beginPath(); g.ellipse(0, 0, 7, 3.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#b07a3c"; g.fillRect(-3, -4, 6, 2);
+    g.restore();
+  }
+  function drawPerson(x, fy, shirt, raised, sandalAt, run){
+    const sw = run ? Math.sin(t * 0.7) * 3 : 0;
+    g.fillStyle = "rgba(0,0,0,.18)"; g.beginPath(); g.ellipse(x, GROUND + 2, 8, 2.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#2d4a8a"; g.fillRect(x - 4 + sw, fy - 14, 3, 14); g.fillRect(x + 1 - sw, fy - 14, 3, 14);
+    g.fillStyle = "#2a1a10"; g.fillRect(x - 5 + sw, fy - 1, 5, 3); g.fillRect(x - sw, fy - 1, 5, 3);
+    g.fillStyle = shirt; g.fillRect(x - 6, fy - 26, 12, 13);
+    g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect(x - 6, fy - 26, 4, 13);
+    g.fillStyle = shirt;
+    if (raised) { g.fillRect(x + 3, fy - 40, 3, 16); g.fillRect(x - 8, fy - 24, 3, 9); }
+    else { g.fillRect(x - 8, fy - 24, 3, 9); g.fillRect(x + 5, fy - 24, 3, 9); }
+    g.fillStyle = "#f1c9a0"; g.beginPath(); g.arc(x, fy - 32, 6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#2a1a10"; g.beginPath(); g.arc(x, fy - 34, 6, Math.PI, 0); g.fill(); g.fillRect(x - 6, fy - 34, 3, 4);
+    g.fillStyle = "#222"; g.fillRect(x + 2, fy - 31, 1.5, 1.5);
+    if (sandalAt) drawSandal(sandalAt.x, sandalAt.y, sandalAt.tilt);
+  }
+  function paint(){
+    drawYard();
+    drawCans();
+    drawPerson(295, GROUND, "#7a3fa0", turn === "b" && fly && fly.by === "b", null, false);
+    if (chase) {
+      const bounce = Math.abs(Math.sin(chase.t * 0.4)) * 2;
+      drawPerson(chase.gx, GROUND - bounce, "#2f7d3c", false, { x: chase.gx + 6, y: GROUND - 24, tilt: 0.4 }, true);
+      drawPerson(chase.px, GROUND, "#2f8f83", false, null, holdRun);
+    } else if (fly) {
+      const f = fly;
+      const x = f.from + (f.to - f.from) * f.t;
+      const y = GROUND - 46 - 40 * Math.sin(Math.PI * f.t);
+      drawPerson(LINE_X - 12, GROUND, "#2f8f83", f.by === "p", null, false);
+      drawSandal(x, y, f.t * 6);
+    } else {
+      drawPerson(LINE_X - 12, GROUND, "#2f8f83", turn === "p", turn === "p" ? { x: LINE_X - 14, y: GROUND - 46, tilt: 0 } : null, false);
+    }
+    g.fillStyle = "rgba(0,0,0,.4)"; g.fillRect(8, 8, 300, 22);
+    g.fillStyle = "#fff"; g.font = "13px sans-serif";
+    g.fillText("Boss: " + bK + " lon · Bạn: " + pK + " lon · Lượt " + Math.min(round + 1, 5) + "/5 · Còn " + cansLeft + " lon", 14, 23);
+    $("canMsg").textContent = msg;
+  }
+
+  sync();
   paint();
+  const iv = setInterval(() => { step(); sync(); paint(); }, 30);
+  funStop = () => clearInterval(iv);
 }
-/* Chọc chó: bấm CHẠY liên tục để chạy, bấm NHẢY để qua hàng rào. Thắng đi 300m nhận 5000 xu. Thua bị chó cắn, đi chích dại 1000 xu */
+/* Chọc chó: nhân vật đi ngang khu vườn, tới gần con chó thì bấm CHỌC. Chó đuổi theo, bấm CHẠY liên tục để chạy, bấm NHẢY qua hàng rào và hòn đá.
+   Chạy tới cờ đích nhận 5000 xu. Bị chó bắt kịp thì mất 1000 xu để chích dại. */
 function funDog(){
-  let dist = 0, speed = 0, y = 0, vy = 0, obs = [], nextObs = 60, over = false;
-  const GOAL = 300, DOG_X = 40, GROUND = 90;
+  const W = 320, H = 180, GROUND = 150, WORLD = 900, GOAL = 880, TEASE = 300;
+  let phase = "walk", px = 20, holding = false, dogX = TEASE, btnKey = "";
+  let pRun = 0, jy = 0, jv = 0, obs = [], nextObs = 0, st = 0, ticks = 0, over = false, msg = "Đi ngang qua khu vườn, tới gần con chó rồi bấm CHỌC.";
   funCard().innerHTML = '<div class="shead"><h2>Chọc chó</h2><button id="funBack">Về</button></div>' +
-    '<canvas id="dogC" width="300" height="110" style="width:100%;background:#cfe8b8;border:2px solid #333"></canvas>' +
-    '<p id="dogMsg" style="font-size:14px;margin:6px 0">Bấm CHẠY liên tục để chạy, bấm NHẢY để qua hàng rào. Đi đủ 300m để thắng.</p>' +
-    '<div class="crow"><button id="dogRun">CHẠY</button><button id="dogJump">NHẢY</button></div>';
+    '<canvas id="dogC" width="320" height="180" style="width:100%;border:2px solid #333;border-radius:6px"></canvas>' +
+    '<p id="dogMsg" style="font-size:14px;margin:6px 0"></p><div class="crow" id="dogBtns"></div>';
   $("funBack").onclick = funMenu;
-  const cv = $("dogC").getContext("2d");
-  $("dogRun").onclick = () => { if (!over) speed = Math.min(4, speed + 0.8); };
-  $("dogJump").onclick = () => { if (!over && y === 0) vy = 6; };
-  const say = t => { const e = $("dogMsg"); if (e) e.textContent = t; };
-  function draw(){
-    cv.fillStyle = "#cfe8b8"; cv.fillRect(0, 0, 300, 110);
-    cv.fillStyle = "#8a6a3a"; cv.fillRect(0, GROUND, 300, 20);
-    for (const o of obs) { const x = DOG_X + (o - dist); if (x > -10 && x < 310) { cv.fillStyle = "#6b4423"; cv.fillRect(x, GROUND - 18, 6, 18); cv.fillRect(x - 4, GROUND - 12, 14, 3); } }
-    const dy = GROUND - 14 - y; cv.fillStyle = "#b5722a"; cv.fillRect(DOG_X, dy, 18, 12); cv.fillRect(DOG_X + 14, dy - 6, 8, 8); cv.fillStyle = "#2a1a10"; cv.fillRect(DOG_X + 4, dy + 12, 4, 4); cv.fillRect(DOG_X + 12, dy + 12, 4, 4);
-    cv.fillStyle = "#222"; cv.font = "12px sans-serif"; cv.fillText(Math.floor(dist) + " / " + GOAL + " m", 6, 14);
+  const g = $("dogC").getContext("2d");
+  const camX = () => Math.max(0, Math.min(WORLD - W, px - W * 0.4));
+
+  function setBtns(){
+    holding = false;
+    const b = $("dogBtns"); b.innerHTML = "";
+    const mk = (label, fn) => { const x = document.createElement("button"); x.textContent = label; x.style.cssText = "min-width:96px;padding:8px 12px;font-size:16px"; x.onclick = fn; b.appendChild(x); return x; };
+    if (over) { mk("Chơi lại", funDog); mk("Về", funMenu); return; }
+    if (phase === "walk") {
+      const w = mk("Đi →", () => {});
+      w.onpointerdown = () => holding = true;
+      w.onpointerup = w.onpointerleave = w.onpointercancel = () => holding = false;
+      if (Math.abs(px - TEASE) < 45) mk("CHỌC CHÓ", poke);
+    } else {
+      mk("CHẠY", () => { pRun = Math.min(4, pRun + 1.0); });
+      mk("NHẢY", () => { if (jy === 0) jv = 7; });
+    }
+  }
+  function sync(){
+    const k = phase + "|" + (phase === "walk" && Math.abs(px - TEASE) < 45 ? 1 : 0) + "|" + over;
+    if (k !== btnKey) { btnKey = k; setBtns(); }
+  }
+  function poke(){
+    phase = "chase"; dogX = px - 40; nextObs = px + 170; obs = [];
+    msg = "Chó đuổi theo! Bấm CHẠY liên tục và NHẢY qua vật cản.";
+    sync();
   }
   function end(win){
     over = true; funEnd();
-    if (win) { S.coins += 5000; say("Bạn đã chạy thoát! Nhận 5000 xu."); }
-    else { const pay = Math.min(S.coins, 1000); S.coins -= pay; say("Chó cắn! Đi chích dại mất " + pay + " xu."); }
-    refreshHud();
-    funCard().insertAdjacentHTML("beforeend", '<div class="crow"><button id="dogAgain">Chơi lại</button></div>');
-    $("dogAgain").onclick = funDog;
+    if (win) { S.coins += 5000; msg = "Bạn chạy thoát! Nhận 5000 xu."; }
+    else { const pay = Math.min(S.coins, 1000); S.coins -= pay; msg = "Chó bắt được bạn! Đi chích dại mất " + pay + " xu."; }
+    refreshHud(); sync();
   }
-  const iv = setInterval(() => {
+  function step(){
     if (over) return;
-    speed = Math.max(0, speed - 0.05);
-    dist += speed * 0.5;
-    if (vy !== 0 || y > 0) { y += vy; vy -= 0.5; if (y <= 0) { y = 0; vy = 0; } }
-    while (dist + 150 > nextObs) { obs.push(nextObs); nextObs += 60 + Math.random() * 80; }
-    for (const o of obs) if (Math.abs(o - dist) < 6 && y < 16) { end(false); break; }
-    if (!over && dist >= GOAL) end(true);
-    if (!over) draw(); else draw();
-  }, 30);
+    ticks++; st += 0.35;
+    if (phase === "walk") {
+      if (holding) px = Math.min(GOAL, px + 2.5);
+    } else {
+      pRun = Math.max(0, pRun - 0.04);
+      px += pRun;
+      dogX += 1.8 + Math.min(1.0, ticks * 0.0006);
+      while (nextObs < px + 240) { obs.push({ x: nextObs, kind: Math.random() < 0.5 ? "fence" : "rock", hit: false }); nextObs += 110 + Math.random() * 90; }
+      for (const o of obs) if (!o.hit && Math.abs(o.x - px) < 10 && jy < 14) { o.hit = true; px -= 22; msg = "Vấp vật cản!"; }
+      if (jy > 0 || jv !== 0) { jy += jv; jv -= 0.6; if (jy <= 0) { jy = 0; jv = 0; } }
+      if (px - dogX <= 10) { end(false); return; }
+      if (px >= GOAL) { end(true); return; }
+    }
+    sync();
+  }
+
+  /* ---- vẽ ---- */
+  function drawBg(cx){
+    const sky = g.createLinearGradient(0, 0, 0, GROUND); sky.addColorStop(0, "#6fbef0"); sky.addColorStop(1, "#e4f5ff");
+    g.fillStyle = sky; g.fillRect(0, 0, W, GROUND);
+    for (let i = -1; i < 6; i++) { const hx = i * 240 - ((cx * 0.3) % 240); g.fillStyle = "#8fcf7a"; g.beginPath(); g.arc(hx + 120, GROUND, 110, Math.PI, 0); g.fill(); }
+    for (let i = -1; i < 10; i++) { const tx = i * 130 - ((cx * 0.6) % 130); g.fillStyle = "#6b4a2b"; g.fillRect(tx + 30, GROUND - 40, 5, 40); g.fillStyle = "#3f8f3a"; g.beginPath(); g.arc(tx + 33, GROUND - 46, 16, 0, Math.PI * 2); g.fill(); }
+    const gr = g.createLinearGradient(0, GROUND, 0, H); gr.addColorStop(0, "#6fb35a"); gr.addColorStop(1, "#4a8a3c");
+    g.fillStyle = gr; g.fillRect(0, GROUND, W, H - GROUND);
+    g.fillStyle = "#c9a36b"; g.fillRect(0, GROUND + 14, W, 16);
+    g.fillStyle = "#3f7f34"; for (let x = -(cx % 24); x < W; x += 24) g.fillRect(x, GROUND + 36, 8, 2);
+  }
+  function drawFlag(cx){
+    const fx = GOAL - cx; if (fx < -30 || fx > W + 30) return;
+    g.fillStyle = "#555"; g.fillRect(fx, GROUND - 60, 3, 60);
+    g.fillStyle = "#e8404f"; g.beginPath(); g.moveTo(fx + 3, GROUND - 60); g.lineTo(fx + 26, GROUND - 52); g.lineTo(fx + 3, GROUND - 44); g.fill();
+  }
+  function drawFence(x){
+    g.fillStyle = "rgba(0,0,0,.15)"; g.beginPath(); g.ellipse(x + 14, GROUND + 2, 16, 2.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#8a5e35";
+    for (let i = 0; i < 3; i++) g.fillRect(x + i * 8, GROUND - 22, 3, 22);
+    g.fillStyle = "#a9753f"; g.fillRect(x - 2, GROUND - 16, 30, 3); g.fillRect(x - 2, GROUND - 8, 30, 3);
+  }
+  function drawRock(x){
+    g.fillStyle = "rgba(0,0,0,.15)"; g.beginPath(); g.ellipse(x + 6, GROUND + 2, 10, 2.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#8c8c94"; g.beginPath(); g.ellipse(x + 6, GROUND - 6, 10, 7, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#b5b5bd"; g.beginPath(); g.ellipse(x + 3, GROUND - 9, 4, 2.5, -0.3, 0, Math.PI * 2); g.fill();
+  }
+  function drawDog(x, run, s){
+    const lg = run ? Math.sin(s * 2.5) * 5 : 0;
+    g.fillStyle = "rgba(0,0,0,.18)"; g.beginPath(); g.ellipse(x, GROUND + 2, 14, 3, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#8a5a2a";
+    g.fillRect(x - 10 + lg, GROUND - 6, 3, 6); g.fillRect(x - 4 - lg, GROUND - 6, 3, 6);
+    g.fillRect(x + 4 + lg, GROUND - 6, 3, 6); g.fillRect(x + 8 - lg, GROUND - 6, 3, 6);
+    const bg = g.createLinearGradient(0, GROUND - 22, 0, GROUND - 6); bg.addColorStop(0, "#d9955a"); bg.addColorStop(1, "#a86530");
+    g.fillStyle = bg; g.beginPath(); g.ellipse(x, GROUND - 13, 14, 7, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#f2d4a8"; g.beginPath(); g.ellipse(x + 1, GROUND - 9, 9, 3, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#8a5a2a"; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 13, GROUND - 14);
+    g.quadraticCurveTo(x - 20, GROUND - 22 + (run ? Math.sin(s * 3) * 4 : 0), x - 18, GROUND - 26); g.stroke();
+    g.fillStyle = "#c98a4a"; g.beginPath(); g.arc(x + 14, GROUND - 20, 7, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#6b3f1e"; g.beginPath(); g.moveTo(x + 10, GROUND - 24); g.lineTo(x + 8, GROUND - 32); g.lineTo(x + 15, GROUND - 26); g.fill();
+    g.fillStyle = "#111"; g.fillRect(x + 16, GROUND - 22, 2, 2); g.fillRect(x + 20, GROUND - 19, 2, 2);
+    if (run) { g.fillStyle = "#c2344a"; g.beginPath(); g.moveTo(x + 17, GROUND - 16); g.lineTo(x + 23, GROUND - 14); g.lineTo(x + 16, GROUND - 13); g.fill(); }
+  }
+  function drawPerson(x, fy, s, moving){
+    const sw = moving ? Math.sin(s * 2) * 4 : 0;
+    g.fillStyle = "rgba(0,0,0,.18)"; g.beginPath(); g.ellipse(x, GROUND + 2, 8, 2.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#2d4a8a"; g.fillRect(x - 4 + sw, fy - 14, 3, 14); g.fillRect(x + 1 - sw, fy - 14, 3, 14);
+    g.fillStyle = "#2a1a10"; g.fillRect(x - 5 + sw, fy - 1, 5, 3); g.fillRect(x - sw, fy - 1, 5, 3);
+    g.fillStyle = "#2f8f83"; g.fillRect(x - 8 - sw * 0.5, fy - 24, 3, 9); g.fillRect(x + 5 + sw * 0.5, fy - 24, 3, 9);
+    g.fillRect(x - 6, fy - 26, 12, 13);
+    g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect(x - 6, fy - 26, 4, 13);
+    g.fillStyle = "#f1c9a0"; g.beginPath(); g.arc(x, fy - 32, 6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#2a1a10"; g.beginPath(); g.arc(x, fy - 34, 6, Math.PI, 0); g.fill(); g.fillRect(x - 6, fy - 34, 3, 4);
+    g.fillStyle = "#f4c95d"; g.fillRect(x - 6, fy - 37, 12, 2);
+    g.fillStyle = "#222"; g.fillRect(x + 2, fy - 31, 1.5, 1.5);
+  }
+  function paint(){
+    const cx = camX();
+    drawBg(cx);
+    drawFlag(cx);
+    for (const o of obs) { const ox = o.x - cx; if (ox < -30 || ox > W + 30) continue; if (o.kind === "fence") drawFence(ox); else drawRock(ox); }
+    if (phase === "walk") drawDog(TEASE - cx, false, 0); else drawDog(dogX - cx, true, st);
+    drawPerson(px - cx, GROUND - jy, st, (phase === "walk" && holding) || phase === "chase");
+    g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(8, 8, 120, 8);
+    g.fillStyle = "#f4c95d"; g.fillRect(8, 8, 120 * (px / GOAL), 8);
+    $("dogMsg").textContent = msg;
+  }
+
+  sync();
+  paint();
+  const iv = setInterval(() => { step(); paint(); }, 30);
   funStop = () => clearInterval(iv);
-  draw();
 }
 /* Bầu cua: chọn một hình, đặt 100 xu, lắc 3 xúc xắc. Mỗi lần trúng được thêm 100 xu */
 function funBau(){
